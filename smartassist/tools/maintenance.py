@@ -89,7 +89,7 @@ def check_staleness(dry_run: bool = False):
             print(f"    {DIM}... and {len(archived) - 10} more{RESET}")
 
         if not dry_run:
-            print(f"\n  {DIM}Note: Auto-archival not enabled. Use --archive to remove stale docs.{RESET}")
+            print(f"\n  {DIM}Auto-archival is not enabled. Use 'smartassist review' to review project lessons.{RESET}")
     else:
         print(f"  {GREEN}No archivable documents{RESET}")
 
@@ -204,10 +204,14 @@ def main():
     print(f"  {DIM}Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}{RESET}")
 
     check_staleness(dry_run=dry_run)
-    compact_database()
-    rotate_feedback_log()
+    if dry_run:
+        print("\n  [DRY RUN] Skipped vector compaction and feedback log rotation.")
+    else:
+        compact_database()
+        rotate_feedback_log()
 
-    print(f"\n{GREEN}Maintenance complete.{RESET}\n")
+    result = "Maintenance preview complete." if dry_run else "Maintenance complete."
+    print(f"\n{GREEN}{result}{RESET}\n")
 
 
 if __name__ == "__main__":

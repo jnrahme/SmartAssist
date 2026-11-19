@@ -426,15 +426,17 @@ def cmd_init(log=None):
         return 0
 
     print(f"\n  Created: {data_dir}/")
-    print(f"    data/       - canonical store + compatibility exports")
-    print(f"      smartassist.db - runtime source of truth")
-    print(f"    lancedb/    - vector database")
-    print(f"  MCP:          {mcp_path}")
-    print(f"\nSmartAssist initialized successfully!")
-    print(f"\nNext steps:")
-    print(f"  1. Add lessons: smartassist seed")
-    print(f"  2. Vectorize:   smartassist vectorize")
-    print(f"  3. Check:       smartassist health")
+    print("    data/       - saved lessons, feedback, and project history")
+    print("      smartassist.db - main memory database")
+    print("    lancedb/    - optional vector cache")
+    print(f"  Claude Code connection: {mcp_path}")
+    print("\nProject memory initialized. Existing lessons are kept.")
+    if log is None:
+        print("\nNext steps:")
+        print("  Claude Code: smartassist setup, then smartassist doctor")
+        print("  Other agents: smartassist setup-agent <agent>")
+        print("  Optional: smartassist seed imports conventions from CLAUDE.md.")
+        print("  Search works without vectorizing lessons.")
     _record_telemetry_event("project_initialized")
     return 0
 
@@ -842,7 +844,9 @@ def cmd_setup():
         log_lines.append(f"[{datetime.now().isoformat()}] {msg}")
 
     # ── Phase 1: Pre-flight checks ──────────────────────────────────────
-    print("Phase 1: Pre-flight checks...")
+    print(f"Setting up Claude Code for: {Path.cwd().resolve()}")
+    print("Memory is stored in this project; hooks use your Claude Code settings.\n")
+    print("Step 1/5: Checking prerequisites...")
 
     # Python >= 3.10
     if sys.version_info < (3, 10):
@@ -883,7 +887,7 @@ def cmd_setup():
     log("~/.claude/: exists")
 
     # ── Phase 2: Backup config files ────────────────────────────────────
-    print("Phase 2: Backing up config files...")
+    print("Step 2/5: Backing up settings...")
 
     mcp_path = claude_dir / "mcp.json"
     project_root = Path.cwd().resolve()
@@ -900,7 +904,7 @@ def cmd_setup():
     # Shell rc backup happens inside _clean_stale_shell_aliases if needed
 
     # ── Phase 3: Configure (idempotent) ─────────────────────────────────
-    print("Phase 3: Configuring...")
+    print("Step 3/5: Connecting Claude Code...")
 
     # 3a. Clean stale shell aliases
     removed_aliases = _clean_stale_shell_aliases()
@@ -958,11 +962,11 @@ def cmd_setup():
         log(f"CLI commands: all {len(required_commands)} commands found")
 
     # ── Phase 4: Initialize project data ────────────────────────────────
-    print("Phase 4: Initializing project data...")
+    print("Step 4/5: Preparing project memory...")
     cmd_init(log=log)
 
     # ── Phase 5: Validate & report ──────────────────────────────────────
-    print("Phase 5: Validating...")
+    print("Step 5/5: Checking the installation...")
 
     # Lightweight import check
     try:
@@ -991,9 +995,13 @@ def cmd_setup():
         pass
 
     print("\nNext steps:")
-    print("  smartassist seed       Seed lessons from CLAUDE.md")
-    print("  smartassist health     Verify everything works")
-    print("  claude-sa              Launch Claude Code with RAG monitor")
+    print("  1. Run smartassist doctor in this project to check configuration.")
+    print("  2. Start a new Claude Code session here and approve SmartAssist if asked.")
+    print('  3. Ask: "What project conventions does SmartAssist remember?"')
+    print("\nTeach it with a specific correction, for example:")
+    print('  ":( Use this project\'s theme tokens instead of hardcoded colors."')
+    print("\nOptional: smartassist seed imports existing CLAUDE.md conventions.")
+    print("Use claude-sa to launch Claude Code with the memory monitor.")
     _record_telemetry_event("setup_completed", agent_type="claude")
     return 0
 
@@ -1554,7 +1562,7 @@ def cmd_setup_agent():
         print(f"Valid agents: {', '.join(sorted(valid))}")
         return 1
 
-    agents = list(valid - {"all"}) if agent == "all" else [agent]
+    agents = sorted(valid - {"all"}) if agent == "all" else [agent]
 
     for a in agents:
         if a == "claude":
@@ -1575,7 +1583,11 @@ def cmd_setup_agent():
             _setup_opencode()
         _record_telemetry_event("agent_configured", agent_type=a)
 
-    print("\nDone! SmartAssist is registered with: " + ", ".join(agents))
+    print("\nSetup steps completed for: " + ", ".join(agents))
+    if any(a in {"gemini", "chatgpt"} for a in agents):
+        print("Gemini and ChatGPT still require manual HTTP adapter setup, described above.")
+    if any(a in {"codex", "amp", "opencode"} for a in agents):
+        print("Start a new agent session in this project to load its SmartAssist guidance.")
     return 0
 
 
@@ -1608,7 +1620,7 @@ def _setup_codex():
     ):
         # Fallback: write config.toml directly
         config_path = Path.home() / ".codex" / "config.toml"
-        print(f"[codex] 'codex' CLI not found. Writing to {config_path}")
+        print(f"[codex] CLI registration did not complete. Checking {config_path}")
         config_path.parent.mkdir(parents=True, exist_ok=True)
         existing = config_path.read_text() if config_path.exists() else ""
         if "smartassist" not in existing:
@@ -1635,8 +1647,8 @@ def _setup_gemini():
     print(f"         {adapters / 'function-declarations.json'}")
     print(f"[gemini] Paste the SmartAssist system instructions from:")
     print(f"         {instructions_path}")
-    print("[gemini] Point the HTTP endpoints at your SmartAssist server.")
-    print("[gemini] Start the server: smartassist serve")
+    print("[gemini] Manual step: connect these tool definitions to an HTTP service you host.")
+    print("[gemini] SmartAssist does not provide that HTTP service; 'smartassist serve' uses stdio for local agents.")
 
 
 def _setup_chatgpt():
@@ -1651,7 +1663,8 @@ def _setup_chatgpt():
     print(f"          {adapters / 'openapi.yaml'}")
     print(f"[chatgpt] Paste the SmartAssist instructions from:")
     print(f"          {instructions_path}")
-    print("[chatgpt] Start the server: smartassist serve")
+    print("[chatgpt] Manual step: provide an HTTPS endpoint reachable by your GPT and update the spec's server URL.")
+    print("[chatgpt] SmartAssist does not provide that HTTP service; 'smartassist serve' uses stdio for local agents.")
 
 
 def _setup_amp():
@@ -1708,6 +1721,143 @@ def _setup_opencode():
     print(f"[opencode] SmartAssist instructions written to {instructions_path}")
 
 
+COMMAND_HELP = {
+    "setup": (
+        "Usage: smartassist setup\n\n"
+        "Connect Claude Code to memory for the current project.\n"
+        "Requires Python 3.10+, SmartAssist on PATH, and Claude Code installed.\n"
+        "Backs up settings, installs account-wide Claude hooks, and prepares project memory.\n"
+        "Existing lessons are kept. Run this command from the project you want to use.\n\n"
+        "Then run smartassist doctor and start a new Claude Code session here.\n"
+        "For another agent: smartassist setup-agent <agent>"
+    ),
+    "init": (
+        "Usage: smartassist init [--force]\n\n"
+        "Prepare memory and Claude Code connection settings in the current project.\n"
+        "Existing lessons are kept. --force repeats initialization for an existing project.\n"
+        "For first-time Claude Code setup, use smartassist setup to install hooks too.\n"
+        "For another agent: smartassist setup-agent <agent>"
+    ),
+    "setup-agent": (
+        "Usage: smartassist setup-agent <agent>\n\n"
+        "Agents: claude, codex, gemini, chatgpt, amp, opencode, all\n"
+        "Run from the project you want to use.\n"
+        "Claude runs full setup; Codex writes global connection settings and guidance.\n"
+        "Amp and OpenCode write project settings. Gemini and ChatGPT prepare manual\n"
+        "adapter instructions and require an HTTP service you host separately.\n"
+        "The 'all' option applies or prints setup steps for every listed agent."
+    ),
+    "doctor": (
+        "Usage: smartassist doctor [--json]\n\n"
+        "Check Claude Code configuration and required commands for this project.\n"
+        "Print suggested fixes, or use --json for the machine-readable report.\n"
+        "Exit status is 0 when ready and 1 for warnings or missing requirements.\n"
+        "This checks saved configuration; it does not test a live agent connection."
+    ),
+    "serve": (
+        "Usage: smartassist serve\n\n"
+        "Run the local MCP server over standard input/output.\n"
+        "Connected agents normally start this automatically after setup.\n"
+        "It waits for protocol messages and does not start an HTTP server."
+    ),
+    "seed": (
+        "Usage: smartassist seed [--deep] [--llm PROVIDER] [--model NAME] [--print]\n\n"
+        "Import project conventions as lessons. Basic mode reads CLAUDE.md.\n"
+        "--deep analyzes the codebase with a configured AI provider.\n"
+        "--deep --print prints the analysis prompt without calling a provider.\n"
+        "Seeding is optional; you can also teach SmartAssist through specific feedback."
+    ),
+    "uninstall": (
+        "Usage: smartassist uninstall\n\n"
+        "Remove SmartAssist's Claude Code connection settings and account-wide hooks.\n"
+        "Keeps project lessons and feedback. It does not remove the installed package.\n"
+        "To remove the package too: pipx uninstall smartassist"
+    ),
+    "health": (
+        "Usage: smartassist health\n\n"
+        "Inspect this project's memory files, feedback, and search data.\n"
+        "Use smartassist doctor for Claude Code configuration and command checks."
+    ),
+    "migrate": (
+        "Usage: smartassist migrate <path-to-old-rag-setup>\n\n"
+        "Copy memory from an older installation into this initialized project.\n"
+        "The source directory must contain rag_knowledge/. Matching destination files\n"
+        "are replaced, including the old vector cache when one is present.\n"
+        "Example: smartassist migrate ~/old-project/rag-setup"
+    ),
+    "vectorize": (
+        "Usage: smartassist vectorize [--dry-run]\n\n"
+        "Rebuild the optional vector cache from active documents in the main database.\n"
+        "--dry-run lists what would be rebuilt without writing the cache.\n"
+        "Lexical search works without this optional cache."
+    ),
+    "maintenance": (
+        "Usage: smartassist maintenance [--dry-run]\n\n"
+        "Check stale documents, compact the vector database, and rotate large feedback logs.\n"
+        "--dry-run previews staleness checks without compacting the cache or rotating logs."
+    ),
+    "review": (
+        "Usage: smartassist review [options]\n\n"
+        "Inspect stale or duplicate lessons. The default report does not retire them.\n"
+        "  --apply                       Apply the report's proposed retirements\n"
+        "  --retire ID [ID ...]           Retire named lessons immediately\n"
+        "  --reason TEXT                 Record a reason with --retire\n"
+        "  --restore ID [ID ...]          Restore named lessons immediately\n"
+        "  --rebuild-reliability          Preview category scores from user evidence\n"
+        "  --rebuild-reliability --apply  Save the rebuilt category scores"
+    ),
+    "analyze": (
+        "Usage: smartassist analyze\n\n"
+        "Show recorded lesson usage and feedback analytics for this project."
+    ),
+    "dashboard": (
+        "Usage: smartassist dashboard [options]\n\n"
+        "Open this project's memory dashboard in your browser.\n"
+        "  --output PATH   Write a static HTML report to PATH\n"
+        "  --no-browser    Keep the browser closed\n"
+        "  --port NUMBER   Choose the local dashboard port\n"
+        "  --serve         Run the dashboard server in the foreground\n"
+        "  --no-serve      Use normal output handling; combine with --output for a file\n"
+        "  --stop          Stop this project's dashboard server\n\n"
+        "Example: smartassist dashboard --output memory-report.html --no-browser"
+    ),
+    "qa": (
+        "Usage: smartassist qa <subcommand> [options]\n\n"
+        "Create and inspect repeatable QA runs.\n"
+        "  list-scenarios   Show available scenarios\n"
+        "  run              Run scenarios and save their evidence\n"
+        "    --scenario NAME  Select a scenario; repeat to select more\n"
+        "    --run-dir PATH   Choose the artifact directory\n"
+        "    --watch          Refresh the generated report as scenarios finish\n"
+        "    --open           Open the report in a browser\n"
+        "    --no-demo        Skip report generation (unless --watch is used)\n"
+        "  demo --run-dir PATH [--output PATH] [--open] [--auto-refresh SECONDS]\n"
+        "                     Render a report from an existing run\n"
+        "  clean [--run-dir PATH]  Delete QA artifact directories\n\n"
+        "Example: smartassist qa run --scenario feedback_creates_active_lesson"
+    ),
+    "telemetry": (
+        "Usage: smartassist telemetry <subcommand> [options]\n\n"
+        "Manage opt-in usage reporting and operator adoption reports.\n"
+        "  status                     Show configuration and queued activity\n"
+        "  enable [--endpoint URL]    Opt in; optionally configure a collector\n"
+        "  disable                    Opt out\n"
+        "  export [--output PATH]     Save a sanitized bundle locally\n"
+        "  flush [--endpoint URL]     Send the current bundle to a collector\n"
+        "  ingest --input PATH [--db PATH]  Import a bundle into an aggregate database\n"
+        "  dashboard [--db PATH] [--output PATH] [--open]  Generate an adoption report\n"
+        "  serve-collector [--db PATH] [--host HOST] [--port PORT]\n"
+        "                             Run the telemetry collector HTTP service"
+    ),
+    "compare-lessons": (
+        "Usage: smartassist compare-lessons\n\n"
+        "Read logged comparisons of hook-generated and agent-written lesson drafts.\n"
+        "Comparison drafts are not added to active memory by this command."
+    ),
+    "version": "Usage: smartassist version\n\nShow the installed SmartAssist version.",
+}
+
+
 def main():
     commands = {
         "setup": cmd_setup,
@@ -1734,33 +1884,38 @@ def main():
         return cmd_version()
 
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
-        print("SmartAssist - Portable RAG learning system for Claude Code\n")
+        print("SmartAssist: project memory that learns from your feedback\n")
         print("Usage: smartassist <command> [options]\n")
-        print("Commands:")
-        print(f"  {'setup':<15} Configure Claude Code (MCP server + hooks + init)")
-        print(f"  {'telemetry':<15} Manage anonymous telemetry and aggregate KPIs")
+        print("Start in the project you want SmartAssist to remember:")
+        print("  Claude Code:  smartassist setup")
+        print("  Other agents: smartassist setup-agent <agent>")
+        print("  Check Claude Code setup: smartassist doctor\n")
+        print("Connect an agent:")
+        print(f"  {'setup':<17} Set up Claude Code for this project")
         print(
-            f"  {'setup-agent':<15} Register with any agent: claude, codex, gemini, chatgpt, amp, opencode, all"
+            f"  {'setup-agent':<17} Set up claude, codex, gemini, chatgpt, amp, opencode, or all"
         )
-        print(f"  {'doctor':<15} Audit install readiness and runtime wiring")
-        print(f"  {'uninstall':<15} Remove SmartAssist from Claude Code config")
-        print(f"  {'init':<15} Initialize SmartAssist in current project")
-        print(f"  {'serve':<15} Start MCP server (stdio)")
-        print(f"  {'health':<15} Run health checks")
-        print(f"  {'migrate PATH':<15} Migrate data from old rag-setup location")
-        print(f"  {'vectorize':<15} Re-vectorize curated lessons")
-        print(f"  {'maintenance':<15} Run staleness + compaction checks")
-        print(f"  {'review':<15} Report/retire/restore stale or duplicate lessons (dry run by default)")
-        print(f"  {'analyze':<15} Show usage analytics")
-        print(f"  {'dashboard':<15} Generate HTML dashboard")
-        print(f"  {'qa':<15} Run QA scenarios and demo generation")
-        print(
-            f"  {'seed':<15} Seed from CLAUDE.md, or --deep for LLM-powered analysis (--llm claude|codex|anthropic|openai)"
-        )
-        print(
-            f"  {'compare-lessons':<15} Show A/B comparison of hook vs Claude lessons"
-        )
-        print(f"  {'version':<15} Show version information")
+        print(f"  {'doctor':<17} Check Claude Code setup and show fixes [--json]")
+        print(f"  {'init':<17} Prepare memory for the current project")
+        print("\nUse and review memory:")
+        print(f"  {'seed':<17} Import CLAUDE.md conventions; --deep analyzes the codebase")
+        print(f"  {'dashboard':<17} Open a browser report of this project's memory")
+        print(f"  {'analyze':<17} Show how lessons are being used")
+        print(f"  {'review':<17} Inspect stale or duplicate lessons (dry run by default)")
+        print(f"  {'health':<17} Check project memory files and search data")
+        print("\nMaintenance and advanced tools:")
+        print(f"  {'maintenance':<17} Check lesson freshness and compact memory")
+        print(f"  {'vectorize':<17} Rebuild the optional vector cache")
+        print(f"  {'migrate PATH':<17} Import memory from an older rag-setup installation")
+        print(f"  {'telemetry':<17} Manage opt-in usage reporting and exports")
+        print(f"  {'compare-lessons':<17} Compare hook-generated and agent-written lessons")
+        print(f"  {'qa':<17} Run deterministic checks and create demo reports")
+        print(f"  {'serve':<17} Run the local agent server (stdio; no HTTP endpoint)")
+        print(f"  {'uninstall':<17} Remove Claude Code connections; keep project memory")
+        print(f"  {'version':<17} Show version information")
+        print("\nRun smartassist <command> --help for command details without making changes.")
+        print("Claude Code has automatic hooks. Other agents use their setup guidance;")
+        print("Gemini and ChatGPT also require a separately hosted HTTP service.")
         return 0
 
     cmd = sys.argv[1]
@@ -1768,6 +1923,10 @@ def main():
         print(f"Unknown command: {cmd}")
         print(f"Run 'smartassist --help' for available commands.")
         return 1
+
+    if any(arg in ("-h", "--help") for arg in sys.argv[2:]):
+        print(COMMAND_HELP.get(cmd, f"Usage: smartassist {cmd} [options]"))
+        return 0
 
     try:
         return commands[cmd]() or 0

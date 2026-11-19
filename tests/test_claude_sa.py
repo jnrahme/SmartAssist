@@ -402,6 +402,29 @@ class TestMain:
 
 
 class TestMonitor:
+    def test_monitor_reports_registration_without_claiming_connection(self, monkeypatch, capsys):
+        from smartassist import monitor
+
+        monkeypatch.setattr(monitor, "_check_mcp", lambda: True)
+        monkeypatch.setattr(monitor, "_check_hooks", lambda: {"UserPromptSubmit": True})
+        monkeypatch.setattr("sys.argv", ["smartassist-monitor"])
+
+        assert monitor.main() == 0
+        output = capsys.readouterr().out
+        assert "registered" in output
+        assert "connected" not in output
+        assert "Registration does not confirm a live connection" in output
+
+    def test_monitor_points_to_setup_when_registration_is_missing(self, monkeypatch, capsys):
+        from smartassist import monitor
+
+        monkeypatch.setattr(monitor, "_check_mcp", lambda: False)
+        monkeypatch.setattr(monitor, "_check_hooks", lambda: {"UserPromptSubmit": False})
+        monkeypatch.setattr("sys.argv", ["smartassist-monitor"])
+
+        assert monitor.main() == 0
+        assert "smartassist setup in this project" in capsys.readouterr().out
+
     def test_check_hooks_returns_dict(self):
         from smartassist.monitor import _check_hooks
 

@@ -152,7 +152,8 @@ def check_database():
 
     except ImportError:
         fail("lancedb not installed in this Python environment")
-        info("Run: pip install smartassist[dev] or pipx reinstall smartassist")
+        info("For pipx installs: pipx inject smartassist lancedb")
+        info("Otherwise, install lancedb in the Python environment running SmartAssist.")
         return False, {}
     except Exception as e:
         fail(f"Database error: {e}")
@@ -460,7 +461,8 @@ def _check_vector_search_quality():
     except ImportError as e:
         if "lancedb" in str(e):
             fail("lancedb not installed in this Python environment")
-            info("Run: pip install smartassist[dev] or pipx reinstall smartassist")
+            info("For pipx installs: pipx inject smartassist lancedb")
+            info("Otherwise, install lancedb in the Python environment running SmartAssist.")
         else:
             fail(f"Missing dependency: {e}")
         return False

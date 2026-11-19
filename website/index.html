@@ -1,1619 +1,992 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SmartAssist — AI Memory That Learns From Every Correction</title>
-<meta name="description" content="SmartAssist adds persistent memory to Claude Code and Codex. It learns from your feedback, stores lessons, and injects the right context automatically.">
-<meta name="theme-color" content="#030712">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b5cf6' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22'/%3E%3Cpath d='M12 2a4 4 0 0 0-4 4c0 1.95 1.4 3.58 3.25 3.93'/%3E%3Ccircle cx='12' cy='6' r='1' fill='%238b5cf6'/%3E%3Cpath d='M5 10c1.5 0 3 .5 4 2'/%3E%3Cpath d='M19 10c-1.5 0-3 .5-4 2'/%3E%3Cpath d='M3 16c2 0 4-1 5.5-3'/%3E%3Cpath d='M21 16c-2 0-4-1-5.5-3'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
-  }
-}
-</script>
-
-<style>
-:root {
-  --bg: #030712;
-  --bg2: #0a0f1e;
-  --surface: rgba(255,255,255,.03);
-  --surface-hi: rgba(255,255,255,.06);
-  --border: rgba(255,255,255,.06);
-  --border-hi: rgba(255,255,255,.12);
-  --text: #94a3b8;
-  --text-hi: #cbd5e1;
-  --white: #f1f5f9;
-  --dim: #475569;
-  --violet: #8b5cf6;
-  --violet-glow: rgba(139,92,246,.4);
-  --blue: #38bdf8;
-  --emerald: #34d399;
-  --amber: #fbbf24;
-  --rose: #fb7185;
-  --cyan: #22d3ee;
-  --pink: #e879f9;
-  --r: 16px;
-  --mono: 'JetBrains Mono', monospace;
-  --sans: 'Inter', system-ui, -apple-system, sans-serif;
-}
-
-*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-html { scroll-behavior: auto; }
-body {
-  font-family: var(--sans);
-  background: var(--bg);
-  color: var(--text);
-  line-height: 1.7;
-  overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
-}
-::selection { background: rgba(139,92,246,.35); color: #fff; }
-a { color: inherit; text-decoration: none; }
-
-#scene-container {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-#scene-container canvas { display: block; }
-
-.content-layer {
-  position: relative;
-  z-index: 1;
-}
-
-.nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 100;
-  padding: 0 40px;
-  height: 72px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: rgba(3,7,18,.95);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  backdrop-filter: blur(24px) saturate(150%);
-  border-bottom: 1px solid rgba(255,255,255,.08);
-  transition: all .4s;
-}
-.nav.scrolled {
-  background: rgba(3,7,18,.98);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  backdrop-filter: blur(24px) saturate(150%);
-  border-bottom-color: rgba(255,255,255,.1);
-}
-.nav-logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 800;
-  font-size: 1.05rem;
-  color: var(--white);
-  letter-spacing: -.5px;
-}
-.nav-logo svg { width: 28px; height: 28px; }
-.nav-links { display: flex; align-items: center; gap: 32px; }
-.nav-links a {
-  font-size: .85rem; font-weight: 600; color: var(--text-hi);
-  transition: color .2s;
-}
-.nav-links a:hover { color: #fff; }
-.nav-cta {
-  padding: 10px 24px; border-radius: 10px;
-  font-size: .85rem; font-weight: 700; color: #fff;
-  background: var(--violet);
-  border: 1px solid rgba(255,255,255,.15);
-  box-shadow: 0 0 20px rgba(139,92,246,.3), inset 0 1px 0 rgba(255,255,255,.15);
-  transition: all .2s;
-  text-shadow: 0 1px 2px rgba(0,0,0,.3);
-}
-.nav-cta:hover {
-  transform: translateY(-1px);
-  background: #7c3aed;
-  box-shadow: 0 0 32px rgba(139,92,246,.4), inset 0 1px 0 rgba(255,255,255,.2);
-}
-.mobile-menu-btn {
-  display: none; background: none; border: none;
-  color: var(--text); cursor: pointer; padding: 8px;
-}
-.mobile-menu-btn svg { width: 24px; height: 24px; }
-
-.hero {
-  position: relative;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  perspective: 1000px;
-  padding: 120px 40px 80px;
-}
-.hero-content {
-  text-align: center;
-  max-width: 800px;
-  opacity: 0;
-  transform: translateZ(0) translateY(40px);
-  position: relative;
-}
-.hero-content::before {
-  content: '';
-  position: absolute;
-  top: -60px; left: -120px; right: -120px; bottom: -60px;
-  background: radial-gradient(ellipse 80% 80% at 50% 50%, rgba(3,7,18,.92) 0%, rgba(3,7,18,.8) 30%, rgba(3,7,18,.5) 60%, transparent 80%);
-  pointer-events: none;
-  z-index: -1;
-}
-.hero-badge {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 16px; border-radius: 100px;
-  font-size: .72rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 2px;
-  color: var(--violet);
-  background: rgba(3,7,18,.8);
-  border: 1px solid rgba(139,92,246,.3);
-  margin-bottom: 28px;
-  text-shadow: none;
-}
-.hero-badge .dot {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--emerald);
-  animation: pulse-glow 2s infinite;
-}
-@keyframes pulse-glow { 0%,100%{opacity:.5} 50%{opacity:1} }
-.hero h1 {
-  font-size: clamp(2.4rem, 6vw, 4.5rem);
-  font-weight: 900; color: var(--white);
-  letter-spacing: -2px; line-height: 1.05;
-  margin-bottom: 24px;
-  text-shadow: 0 0 30px rgba(3,7,18,1), 0 0 60px rgba(3,7,18,1), 0 0 90px rgba(3,7,18,.8), 0 2px 4px rgba(0,0,0,.8);
-}
-.hero h1 .gradient-text {
-  color: #a78bfa;
-  -webkit-text-fill-color: #a78bfa;
-}
-.hero-sub {
-  font-size: clamp(1rem, 2vw, 1.2rem);
-  color: var(--text-hi); max-width: 560px;
-  margin: 0 auto 40px; line-height: 1.7;
-  text-shadow: 0 0 20px rgba(3,7,18,1), 0 0 40px rgba(3,7,18,1), 0 0 80px rgba(3,7,18,.8);
-}
-.hero-actions {
-  display: flex; align-items: center;
-  justify-content: center; gap: 16px; flex-wrap: wrap;
-}
-.btn-primary {
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 16px 36px; border-radius: 12px;
-  font-family: var(--sans); font-size: 1.05rem;
-  font-weight: 700; color: #fff;
-  background: linear-gradient(135deg, var(--violet), #7c3aed);
-  border: none; cursor: pointer;
-  box-shadow: 0 0 32px var(--violet-glow), 0 4px 16px rgba(0,0,0,.3);
-  transition: all .25s;
-}
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 60px var(--violet-glow), 0 8px 24px rgba(0,0,0,.4);
-}
-.btn-primary svg { width: 18px; height: 18px; }
-.btn-secondary {
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 14px 28px; border-radius: 12px;
-  font-family: var(--sans); font-size: .9rem;
-  font-weight: 600; color: var(--white);
-  background: rgba(3,7,18,.75);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border-hi);
-  cursor: pointer; transition: all .25s;
-}
-.btn-secondary:hover {
-  background: rgba(255,255,255,.05);
-  transform: translateY(-1px);
-}
-.btn-secondary svg { width: 16px; height: 16px; }
-.hero-microcopy {
-  font-size: .82rem;
-  color: var(--text);
-  text-shadow: 0 0 20px rgba(3,7,18,1), 0 0 40px rgba(3,7,18,1);
-  margin-top: 16px;
-}
-
-.hero-panels {
-  display: flex;
-  gap: 20px;
-  max-width: 800px;
-  margin: 48px auto 0;
-}
-.hero-panel {
-  flex: 1;
-  min-width: 0;
-}
-.hero-panel-label {
-  font-size: .65rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  margin-bottom: 10px;
-  padding: 4px 12px;
-  border-radius: 6px;
-  display: inline-block;
-  text-shadow: 0 0 10px rgba(3,7,18,1);
-}
-.hero-panel.before .hero-panel-label { color: var(--text-hi); background: rgba(3,7,18,.9); }
-.hero-panel.after .hero-panel-label { color: var(--violet); background: rgba(3,7,18,.9); }
-.hero-panel.before .terminal { opacity: 1; }
-.hero-panel.after .terminal { border-left: 2px solid var(--violet); }
-.hero-panel.after .terminal-body { color: var(--text-hi); }
-
-.scroll-indicator {
-  position: absolute; bottom: 40px; left: 50%;
-  transform: translateX(-50%);
-  display: flex; flex-direction: column;
-  align-items: center; gap: 8px; opacity: 0;
-}
-.scroll-indicator span {
-  font-size: .7rem; font-weight: 500;
-  text-transform: uppercase; letter-spacing: 2px; color: var(--dim);
-}
-.scroll-mouse {
-  width: 24px; height: 38px;
-  border: 2px solid rgba(255,255,255,.15);
-  border-radius: 12px; position: relative;
-}
-.scroll-mouse::after {
-  content: ''; position: absolute; top: 6px; left: 50%;
-  transform: translateX(-50%);
-  width: 3px; height: 8px; border-radius: 2px;
-  background: var(--violet);
-  animation: scroll-float 2s infinite;
-}
-@keyframes scroll-float {
-  0%,100% { transform: translateX(-50%) translateY(0); opacity: 1; }
-  50% { transform: translateX(-50%) translateY(8px); opacity: .3; }
-}
-
-.section {
-  padding: 96px 40px;
-  position: relative;
-}
-.section-inner {
-  max-width: 1100px;
-  margin: 0 auto;
-}
-.glass-panel {
-  background: rgba(3,7,18,.75);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  backdrop-filter: blur(24px) saturate(150%);
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  padding: 56px 48px;
-  box-shadow: 0 32px 80px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.04);
-}
-.section-label {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: .65rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 3px;
-  margin-bottom: 16px;
-}
-.section-label::before {
-  content: ''; width: 20px; height: 2px; border-radius: 1px;
-}
-.section-label.violet { color: var(--violet); }
-.section-label.violet::before { background: var(--violet); }
-.section-label.blue { color: var(--blue); }
-.section-label.blue::before { background: var(--blue); }
-.section-label.emerald { color: var(--emerald); }
-.section-label.emerald::before { background: var(--emerald); }
-.section-label.amber { color: var(--amber); }
-.section-label.amber::before { background: var(--amber); }
-.section-label.cyan { color: var(--cyan); }
-.section-label.cyan::before { background: var(--cyan); }
-.section-title {
-  font-size: clamp(2rem, 4.5vw, 2.8rem);
-  font-weight: 800; color: var(--white);
-  letter-spacing: -1px; line-height: 1.12;
-  margin-bottom: 16px;
-}
-.section-desc {
-  font-size: 1.05rem; color: var(--text);
-  max-width: 560px; line-height: 1.7;
-  margin-bottom: 48px;
-}
-
-.stats-bar {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 2px;
-  overflow: hidden;
-}
-.stats-glass {
-  background: rgba(3,7,18,.75);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  backdrop-filter: blur(24px) saturate(150%);
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  padding: 16px;
-  box-shadow: 0 32px 80px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.04);
-}
-.stat-item {
-  padding: 32px 16px; text-align: center;
-  transition: background .2s;
-  border-radius: var(--r);
-}
-.stat-item:hover { background: rgba(255,255,255,.03); }
-.stat-value {
-  font-size: 1.8rem; font-weight: 800; color: var(--white);
-  letter-spacing: -1px; margin-bottom: 6px;
-}
-.stat-label {
-  font-size: .72rem; font-weight: 500; color: var(--dim);
-  text-transform: uppercase; letter-spacing: 1px;
-  line-height: 1.4;
-}
-
-/* Pipeline */
-.pipeline {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  position: relative;
-}
-.pipeline-step {
-  flex: 1;
-  padding: 28px 20px;
-  text-align: center;
-  position: relative;
-}
-.pipeline-step-num {
-  width: 36px; height: 36px; border-radius: 10px;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: .82rem; font-weight: 800; margin-bottom: 16px;
-}
-.pipeline-step:nth-child(1) .pipeline-step-num { background: rgba(139,92,246,.12); color: var(--violet); }
-.pipeline-step:nth-child(3) .pipeline-step-num { background: rgba(56,189,248,.12); color: var(--blue); }
-.pipeline-step:nth-child(5) .pipeline-step-num { background: rgba(232,121,249,.12); color: var(--pink); }
-.pipeline-step:nth-child(7) .pipeline-step-num { background: rgba(52,211,153,.12); color: var(--emerald); }
-.pipeline-step:nth-child(9) .pipeline-step-num { background: rgba(251,191,36,.12); color: var(--amber); }
-.pipeline-step h3 {
-  font-size: .95rem; font-weight: 700; color: var(--white);
-  margin-bottom: 6px; letter-spacing: -.3px;
-}
-.pipeline-step p { font-size: .78rem; color: var(--text); line-height: 1.5; }
-
-.pipeline-connector {
-  display: flex; align-items: center; justify-content: center;
-  width: 40px; flex-shrink: 0; position: relative;
-}
-.pipeline-connector::before {
-  content: ''; width: 100%; height: 2px;
-  background: linear-gradient(90deg, var(--violet), var(--blue));
-  opacity: 0.3;
-}
-.pipeline-connector::after {
-  content: ''; position: absolute; right: 0;
-  width: 8px; height: 8px;
-  border-right: 2px solid var(--blue); border-top: 2px solid var(--blue);
-  transform: rotate(45deg); opacity: 0.3;
-}
-
-/* Features */
-.features-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-}
-.feature-card {
-  padding: 36px 32px;
-  background: rgba(255,255,255,.02);
-  border: 1px solid var(--border);
-  border-radius: var(--r);
-  transition: all .4s cubic-bezier(.16,1,.3,1);
-  position: relative; overflow: hidden;
-  will-change: transform;
-}
-.feature-card::before {
-  content: ''; position: absolute;
-  top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, var(--card-accent, var(--violet)), transparent);
-  opacity: 0; transition: opacity .3s;
-}
-.feature-card::after {
-  content: ''; position: absolute; inset: 0;
-  background: radial-gradient(circle 300px at var(--mx, 50%) var(--my, 50%), rgba(139,92,246,.08), transparent 60%);
-  opacity: 0; transition: opacity .3s; pointer-events: none;
-}
-.feature-card:hover {
-  background: rgba(255,255,255,.04);
-  border-color: var(--border-hi);
-  transform: translateY(-6px);
-  box-shadow: 0 24px 64px rgba(0,0,0,.35), 0 0 40px rgba(139,92,246,.05);
-}
-.feature-card:hover::before { opacity: 1; }
-.feature-card:hover::after { opacity: 1; }
-.feature-icon {
-  width: 48px; height: 48px; border-radius: 14px;
-  display: flex; align-items: center; justify-content: center;
-  margin-bottom: 20px;
-}
-.feature-card h3 {
-  font-size: 1.05rem; font-weight: 700; color: var(--white);
-  margin-bottom: 10px; letter-spacing: -.3px;
-}
-.feature-card p { font-size: .82rem; color: var(--dim); line-height: 1.65; }
-
-/* MCP Tools */
-.tools-layout { display: grid; grid-template-columns: 280px 1fr; gap: 24px; }
-.tool-list { display: flex; flex-direction: column; gap: 4px; }
-.tool-list-item {
-  padding: 14px 18px; border-radius: 10px; cursor: pointer;
-  font-family: var(--mono); font-size: .85rem; font-weight: 500;
-  color: var(--dim); transition: all .2s;
-  border: 1px solid transparent;
-  display: flex; align-items: center; gap: 10px;
-  background: none;
-  text-align: left;
-  width: 100%;
-}
-.tool-list-item::before {
-  content: ''; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--dim); transition: background .2s; flex-shrink: 0;
-}
-.tool-list-item:hover { color: var(--text-hi); background: rgba(255,255,255,.03); }
-.tool-list-item.active {
-  color: var(--violet); background: rgba(139,92,246,.06);
-  border-color: rgba(139,92,246,.15);
-}
-.tool-list-item.active::before { background: var(--violet); }
-.tool-detail {
-  padding: 32px; background: rgba(255,255,255,.02);
-  border: 1px solid var(--border); border-radius: 16px;
-  min-height: 280px;
-}
-.tool-detail-name {
-  font-family: var(--mono); font-size: 1.1rem; font-weight: 700;
-  color: var(--violet); margin-bottom: 12px;
-}
-.tool-detail-desc { font-size: .95rem; color: var(--text-hi); margin-bottom: 24px; line-height: 1.6; }
-.tool-detail-example {
-  background: rgba(10,15,30,.6); border: 1px solid var(--border);
-  border-radius: 10px; padding: 16px 20px;
-  font-family: var(--mono); font-size: .82rem; line-height: 1.8;
-  color: var(--text);
-}
-
-/* Terminal */
-.terminal {
-  background: rgba(3,7,18,.97);
-  border: 1px solid rgba(255,255,255,.1);
-  border-radius: var(--r);
-  overflow: hidden;
-  font-family: var(--mono); font-size: .85rem;
-  box-shadow: 0 24px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.06);
-}
-.terminal-bar {
-  display: flex; align-items: center; gap: 8px;
-  padding: 14px 20px;
-  background: rgba(255,255,255,.02);
-  border-bottom: 1px solid var(--border);
-}
-.terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
-.terminal-dot:nth-child(1) { background: #ef4444; }
-.terminal-dot:nth-child(2) { background: #eab308; }
-.terminal-dot:nth-child(3) { background: #22c55e; }
-.terminal-title {
-  flex: 1; text-align: center;
-  font-size: .72rem; color: var(--dim); font-weight: 500;
-}
-.terminal-body {
-  padding: 24px; line-height: 1.9; overflow-x: auto;
-}
-.terminal-body .prompt { color: var(--emerald); }
-.terminal-body .cmd { color: var(--white); }
-.terminal-body .comment { color: var(--dim); }
-.terminal-body .output { color: var(--text); opacity: .7; }
-.terminal-body .success { color: var(--emerald); }
-.terminal-body .arrow { color: var(--violet); }
-.terminal-body .lesson { color: var(--amber); }
-
-/* Install */
-.install-tabs {
-  display: flex; gap: 4px; margin-bottom: 32px;
-  background: rgba(255,255,255,.02);
-  border: 1px solid var(--border);
-  border-radius: 12px; padding: 4px; width: fit-content;
-  max-width: 100%; overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.install-tabs::-webkit-scrollbar { display: none; }
-.install-tab {
-  padding: 10px 24px; border-radius: 9px;
-  font-family: var(--sans); font-size: .85rem;
-  font-weight: 600; color: var(--dim);
-  background: none; border: none; cursor: pointer;
-  transition: all .2s;
-}
-.install-tab:hover { color: var(--text-hi); }
-.install-tab.active {
-  color: var(--white);
-  background: rgba(139,92,246,.12);
-}
-.install-panel { display: none; }
-.install-panel.active { display: block; }
-.install-cmd {
-  display: flex; align-items: center; gap: 16px;
-  padding: 20px 24px;
-  background: rgba(10,15,30,.6);
-  border: 1px solid var(--border);
-  border-radius: var(--r);
-  margin-bottom: 12px;
-  transition: border-color .2s;
-}
-.install-cmd:hover { border-color: var(--border-hi); }
-.install-cmd code {
-  flex: 1; font-family: var(--mono); font-size: .9rem;
-  color: var(--white); white-space: nowrap; overflow-x: auto;
-}
-.install-cmd code .prompt { color: var(--emerald); margin-right: 8px; }
-.copy-btn {
-  flex-shrink: 0; padding: 8px 16px; border-radius: 8px;
-  font-family: var(--sans); font-size: .78rem; font-weight: 600;
-  color: var(--text); background: rgba(255,255,255,.05);
-  border: 1px solid var(--border); cursor: pointer;
-  transition: all .2s; display: flex; align-items: center; gap: 6px;
-}
-.copy-btn:hover { color: var(--white); background: rgba(255,255,255,.08); }
-.copy-btn.copied { color: var(--emerald); border-color: rgba(52,211,153,.3); }
-.copy-btn svg { width: 14px; height: 14px; }
-.install-note { font-size: .82rem; color: var(--dim); margin-top: 8px; }
-.install-step-header {
-  font-size: .82rem;
-  font-weight: 600;
-  color: var(--text-hi);
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  margin-top: 24px;
-  margin-bottom: 12px;
-}
-.install-compat-line {
-  font-size: .82rem;
-  color: var(--dim);
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border);
-}
-
-/* CTA */
-.cta-section {
-  text-align: center;
-  position: relative;
-  padding: 128px 40px;
-  background: radial-gradient(ellipse 60% 50% at 50% 60%, rgba(139,92,246,.06), transparent);
-}
-.cta-title {
-  font-size: clamp(2.4rem, 5vw, 3.6rem);
-  font-weight: 900; color: var(--white);
-  letter-spacing: -1px; margin-bottom: 16px;
-}
-.cta-desc {
-  font-size: 1.1rem; color: var(--text);
-  margin-bottom: 40px; max-width: 500px;
-  margin-left: auto; margin-right: auto;
-}
-.cta-sub {
-  font-size: .85rem;
-  color: var(--dim);
-  margin-top: 20px;
-}
-
-/* Footer */
-.footer {
-  padding: 48px 40px;
-  border-top: 1px solid var(--border);
-  display: flex; align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap; gap: 16px;
-}
-.footer-left { font-size: .82rem; color: var(--dim); }
-.footer-left strong { color: var(--text-hi); font-weight: 600; }
-.footer-links { display: flex; gap: 24px; }
-.footer-links a { font-size: .82rem; color: var(--dim); transition: color .2s; }
-.footer-links a:hover { color: var(--violet); }
-
-/* Responsive */
-@media (max-width: 900px) {
-  .nav { padding: 0 20px; }
-  .nav-links { display: none; }
-  .mobile-menu-btn { display: flex; }
-  .section { padding: 64px 20px; }
-  .glass-panel { padding: 40px 24px; border-radius: 20px; }
-  .features-grid { grid-template-columns: 1fr !important; }
-  .stats-bar { grid-template-columns: repeat(3, 1fr); }
-  .footer { flex-direction: column; text-align: center; }
-  .hero { padding: 100px 20px 60px; }
-  .hero-panels { flex-direction: column; }
-  .tools-layout { grid-template-columns: 1fr; }
-  .tool-list { flex-direction: row; overflow-x: auto; gap: 8px; padding-bottom: 8px; }
-  .tool-list-item { white-space: nowrap; padding: 10px 16px; font-size: .78rem; }
-  .pipeline { flex-direction: column; align-items: center; }
-  .pipeline-connector { width: auto; height: 32px; transform: rotate(90deg); }
-  .cta-section { padding: 80px 20px; }
-}
-@media (max-width: 480px) {
-  .hero h1 { font-size: 1.9rem; }
-  .hero-panels { gap: 12px; }
-  .hero-actions { flex-direction: column; }
-  .btn-primary, .btn-secondary { width: 100%; justify-content: center; }
-  .install-cmd { flex-wrap: wrap; }
-  .install-cmd code { min-width: 0; overflow-x: auto; font-size: .78rem; }
-  .copy-btn { margin-left: auto; }
-  .stats-bar { grid-template-columns: repeat(2, 1fr); }
-}
-</style>
-</head>
-<body>
-
-<div id="scene-container"></div>
-
-<div class="content-layer">
-
-<nav class="nav" id="nav">
-  <a href="#" class="nav-logo">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--violet)">
-      <path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22"/>
-      <path d="M12 2a4 4 0 0 0-4 4c0 1.95 1.4 3.58 3.25 3.93"/>
-      <circle cx="12" cy="6" r="1" fill="currentColor"/>
-      <path d="M5 10c1.5 0 3 .5 4 2"/><path d="M19 10c-1.5 0-3 .5-4 2"/>
-      <path d="M3 16c2 0 4-1 5.5-3"/><path d="M21 16c-2 0-4-1-5.5-3"/>
-    </svg>
-    SmartAssist
-  </a>
-  <div class="nav-links">
-    <a href="#how-it-works">How It Works</a>
-    <a href="#features">Features</a>
-    <a href="#tools">MCP Tools</a>
-    <a href="#install">Install</a>
-    <a href="https://github.com/jnrahme/SmartAssist/discussions" target="_blank">Discussions</a>
-    <a href="https://github.com/jnrahme/SmartAssist" target="_blank">GitHub</a>
-    <a href="#install" class="nav-cta">Get Started</a>
-  </div>
-  <button class="mobile-menu-btn" onclick="toggleMobileNav()" aria-label="Menu">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
-  </button>
-</nav>
-
-<section class="hero" id="hero">
-  <div class="hero-content" id="hero-content">
-    <div class="hero-badge">
-      <span class="dot"></span>
-      Works with Claude Code &amp; Codex
-    </div>
-    <h1>
-      Your AI Learns From<br>
-      <span class="gradient-text" data-text="Every Correction">Every Correction</span>
-    </h1>
-    <p class="hero-sub">
-      Turn feedback into permanent improvements. No retraining. No prompts. Just smarter AI.
-    </p>
-    <div class="hero-actions">
-      <a href="#install" class="btn-primary">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Install SmartAssist
-      </a>
-      <a href="#how-it-works" class="btn-secondary">
-        See How It Works
-      </a>
-    </div>
-    <p class="hero-microcopy">Public repo &middot; BUSL-1.1 &middot; 60 seconds to install</p>
-
-    <div class="hero-panels">
-      <div class="hero-panel before">
-        <div class="hero-panel-label">Before SmartAssist</div>
-        <div class="terminal">
-          <div class="terminal-bar">
-            <span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span>
-            <span class="terminal-title">terminal</span>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SmartAssist — A memory for the way you build</title>
+    <meta
+      name="description"
+      content="Turn developer feedback into useful project memory. SmartAssist helps coding agents carry your rules and past corrections into the next session."
+    />
+    <meta name="theme-color" content="#f9fbff" />
+    <meta
+      property="og:title"
+      content="SmartAssist — Teach it once. Build on it."
+    />
+    <meta
+      property="og:description"
+      content="A memory for the way you build. Turn feedback into project rules and context your coding agent can use again."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://smartassist-memory.com/" />
+    <link rel="canonical" href="https://smartassist-memory.com/" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="nav-shell shell">
+        <a class="brand" href="#main" aria-label="SmartAssist home"
+          ><svg
+            class="brand-mark"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M6 10h14a6 6 0 0 1 0 12H6V10Z" />
+            <path d="M26 22H12a6 6 0 0 1 0-12h14v12Z" />
+            <path d="M10 5v22M22 5v22" /></svg
+          ><span>SmartAssist</span></a
+        >
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="main-nav"
+        >
+          <span>Menu</span
+          ><svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 6h14M3 14h14" />
+          </svg>
+        </button>
+        <nav class="main-nav" id="main-nav" aria-label="Main navigation">
+          <a href="#how-it-works">How it works</a
+          ><a href="#features">Why it works</a><a href="#tools">The toolkit</a>
+          <a href="architecture.html">Architecture</a>
+          <a
+            href="https://github.com/jnrahme/SmartAssist"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub<svg
+              viewBox="0 0 16 16"
+              class="external-icon"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="M6 3H3v10h10v-3M9 3h4v4M7 9l6-6" /></svg></a
+          ><a href="#install" class="button button-small">Get started</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero shell" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="product-line">
+            <span class="small-mark" aria-hidden="true">↳</span> A memory for
+            the way you build
+          </p>
+          <h1 id="hero-title">Teach it once.<br />Build on it.</h1>
+          <p class="hero-description">
+            Your best feedback shouldn’t disappear with the chat. Give your
+            coding agent project memory that learns from the way you work.
+          </p>
+          <div class="hero-actions">
+            <a href="#install" class="button">Give your agent a memory</a
+            ><a href="#how-it-works" class="text-link"
+              ><span class="play-icon" aria-hidden="true">▷</span> See the
+              learning loop</a
+            >
           </div>
-          <div class="terminal-body">
-            <div><span class="comment">You:</span> <span class="output">"Don't mock the database"</span></div>
-            <div><span class="output">AI: Uses mocks anyway</span></div>
-            <div style="margin-top:10px"><span class="comment">You:</span> <span class="output">"I said no mocks!"</span></div>
-            <div><span class="output">AI: Still uses mocks</span></div>
+          <p class="hero-footnote">
+            Runs locally. Project by project. Yours to inspect.
+          </p>
+        </div>
+        <div
+          class="memory-visual"
+          role="group"
+          aria-label="Illustrative project memory. Choose an example below."
+        >
+          <div
+            class="memory-example"
+            id="hero-example"
+            role="tabpanel"
+            aria-labelledby="scenario-design"
+            tabindex="0"
+          >
+            <div class="memory-grid" aria-hidden="true"></div>
+            <svg
+              class="memory-trace"
+              viewBox="0 0 620 540"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="M75 146H277Q310 146 310 180V380Q310 420 350 420H548" />
+              <path d="M120 375V460Q120 480 140 480H440" />
+              <circle cx="75" cy="146" r="5" />
+              <circle cx="548" cy="420" r="5" />
+              <circle cx="440" cy="480" r="5" />
+            </svg>
+            <div class="feedback-note">
+              <span class="note-avatar">You</span
+              ><span id="hero-feedback"
+                >“Use our theme tokens,<br />not hardcoded colors.”</span
+              ><svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="m5 12 4 4L19 6" />
+              </svg>
+            </div>
+            <div class="memory-deck">
+              <div class="lesson-sheet sheet-back" aria-hidden="true"></div>
+              <div class="lesson-sheet sheet-middle" aria-hidden="true"></div>
+              <article class="lesson-sheet sheet-front">
+                <div class="sheet-heading">
+                  <span class="sheet-symbol" aria-hidden="true">S</span
+                  ><span>Project memory</span
+                  ><span class="sheet-index" id="hero-topic"
+                    >Design system</span
+                  >
+                </div>
+                <div class="sheet-content">
+                  <span class="memory-kind">Project rule</span>
+                  <h2 id="hero-rule">Use semantic<br />theme tokens.</h2>
+                  <p id="hero-reason">
+                    Keep colors consistent with the project’s design system.
+                  </p>
+                  <div class="sheet-divider"></div>
+                  <span class="memory-kind">Past correction</span>
+                  <p class="correction-text" id="hero-history">
+                    Hardcoded colors were corrected in an earlier UI change.
+                  </p>
+                </div>
+                <div class="sheet-footer">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m4 10 4 4 8-8" />
+                  </svg>
+                  Context ready for the next session
+                </div>
+              </article>
+            </div>
+            <div class="memory-recall">
+              <span class="recall-icon" aria-hidden="true">↳</span
+              ><span
+                >Less re-explaining.<br /><strong
+                  >More moving forward.</strong
+                ></span
+              >
+            </div>
+          </div>
+          <div
+            class="scenario-picker"
+            role="tablist"
+            aria-label="Project memory examples"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="scenario-design"
+              aria-selected="true"
+              aria-controls="hero-example"
+              data-scenario="design"
+            >
+              Design</button
+            ><button
+              type="button"
+              role="tab"
+              id="scenario-testing"
+              aria-selected="false"
+              aria-controls="hero-example"
+              tabindex="-1"
+              data-scenario="testing"
+            >
+              Testing</button
+            ><button
+              type="button"
+              role="tab"
+              id="scenario-git"
+              aria-selected="false"
+              aria-controls="hero-example"
+              tabindex="-1"
+              data-scenario="git"
+            >
+              Git workflow
+            </button>
+          </div>
+          <p class="visual-caption">
+            Illustrative example. Nothing is stored by this page.
+          </p>
+        </div>
+      </section>
+      <section class="agent-strip shell" aria-label="Agent setup support">
+        <p>Your tools.<br /><strong>A shared memory.</strong></p>
+        <div class="agent-names">
+          <span>Claude Code</span><span>Codex</span><span>Gemini</span
+          ><span>ChatGPT</span><span>Amp</span><span>OpenCode</span>
+        </div>
+        <a href="#agent-support">See support details</a>
+      </section>
+
+      <section
+        class="section shell learning-section"
+        id="how-it-works"
+        aria-labelledby="learning-title"
+      >
+        <div class="section-intro">
+          <div>
+            <p class="section-context">From feedback to forward progress</p>
+            <h2 id="learning-title">
+              The next session<br />starts with context.
+            </h2>
+          </div>
+          <p>
+            You know your project. Your agent should get to know it, too.
+            SmartAssist turns a correction into something useful beyond the
+            current conversation.
+          </p>
+        </div>
+        <div class="learning-workbench">
+          <div class="learning-sidebar">
+            <div
+              class="step-tabs"
+              role="tablist"
+              aria-label="Explore the learning loop"
+              aria-orientation="vertical"
+            >
+              <button
+                role="tab"
+                type="button"
+                id="step-feedback"
+                aria-selected="true"
+                aria-controls="learning-panel"
+                data-step="0"
+              >
+                <span class="step-number">1</span
+                ><span
+                  ><strong>Say it in the moment</strong
+                  ><small>Your feedback is the starting point.</small></span
+                ></button
+              ><button
+                role="tab"
+                type="button"
+                id="step-memory"
+                aria-selected="false"
+                aria-controls="learning-panel"
+                tabindex="-1"
+                data-step="1"
+              >
+                <span class="step-number">2</span
+                ><span
+                  ><strong>Keep what matters</strong
+                  ><small>A rule, with the reason behind it.</small></span
+                ></button
+              ><button
+                role="tab"
+                type="button"
+                id="step-recall"
+                aria-selected="false"
+                aria-controls="learning-panel"
+                tabindex="-1"
+                data-step="2"
+              >
+                <span class="step-number">3</span
+                ><span
+                  ><strong>Bring it to the next task</strong
+                  ><small>Relevant memory, when it helps.</small></span
+                >
+              </button>
+            </div>
+            <p class="demo-disclosure">
+              An interactive illustration of the workflow, using example data.
+            </p>
+          </div>
+          <div
+            class="learning-panel"
+            id="learning-panel"
+            role="tabpanel"
+            aria-labelledby="step-feedback"
+            tabindex="0"
+          >
+            <div class="workbench-header">
+              <span
+                ><span class="workspace-icon" aria-hidden="true">⌘</span> Your
+                project</span
+              ><span id="demo-stage-label">Feedback</span>
+            </div>
+            <div class="workbench-body">
+              <div class="demo-message">
+                <span class="demo-person" id="demo-person">You</span>
+                <p id="demo-message">
+                  “:( Please use semantic theme tokens instead of hardcoded
+                  colors in this project.”
+                </p>
+              </div>
+              <div class="demo-response">
+                <span class="response-symbol" aria-hidden="true">S</span>
+                <div>
+                  <p class="response-title" id="demo-response-title">
+                    A useful correction, worth keeping.
+                  </p>
+                  <p id="demo-response-text">
+                    SmartAssist can turn this feedback into a reusable lesson
+                    and retain the correction that gave it context.
+                  </p>
+                </div>
+              </div>
+              <pre class="demo-code"><code id="demo-code">Feedback detected
+Category    code_edit
+Context     project design system</code></pre>
+              <div class="demo-bottom">
+                <span id="demo-bottom-text"
+                  >Your feedback supplies the signal.</span
+                ><button class="demo-next" type="button" id="demo-next">
+                  See what it remembers <span aria-hidden="true">+</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="hero-panel after">
-        <div class="hero-panel-label">With SmartAssist</div>
-        <div class="terminal">
-          <div class="terminal-bar">
-            <span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span>
-            <span class="terminal-title">terminal</span>
+      </section>
+
+      <section
+        class="memory-section section"
+        id="features"
+        aria-labelledby="memory-title"
+      >
+        <div class="shell memory-layout">
+          <div class="memory-explanation">
+            <p class="section-context">More than a saved note</p>
+            <h2 id="memory-title">
+              The rule.<br />The reason.<br />The right moment.
+            </h2>
+            <p>
+              Useful memory has more than an instruction. It remembers what you
+              taught, what happened before, and what belongs in the task ahead.
+            </p>
+            <a class="text-link" href="architecture.html"
+              >Explore the architecture
+              <span class="link-plus" aria-hidden="true">+</span></a
+            >
           </div>
-          <div class="terminal-body">
-            <div><span class="comment">Session starts...</span></div>
-            <div><span class="success">&#10003; Lesson #47 injected:</span> <span class="lesson">"Use real DB, never mock"</span></div>
-            <div style="margin-top:10px"><span class="comment">You:</span> <span class="cmd">"Write the test"</span></div>
-            <div><span class="output">AI: Creates test with real database</span> <span class="success">&#10003;</span></div>
+          <div class="memory-pair">
+            <article class="memory-record record-rule">
+              <div class="record-header">
+                <span class="record-icon" aria-hidden="true">≡</span
+                ><span>Semantic memory</span>
+              </div>
+              <h3>What your project expects.</h3>
+              <p>
+                Durable rules and conventions, carried forward as reusable
+                lessons.
+              </p>
+              <blockquote>
+                “Use semantic color tokens from the theme.”
+              </blockquote>
+            </article>
+            <article class="memory-record record-history">
+              <div class="record-header">
+                <span class="record-icon" aria-hidden="true">↶</span
+                ><span>Episodic memory</span>
+              </div>
+              <h3>Why it matters here.</h3>
+              <p>
+                Past corrections keep the history behind a rule within reach.
+              </p>
+              <blockquote>
+                “An earlier component used hardcoded colors and needed a
+                correction.”
+              </blockquote>
+            </article>
+            <div class="working-memory">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M5 4v8a5 5 0 0 0 5 5h9M19 4v8a5 5 0 0 1-5 5H5M12 17v4"
+                />
+              </svg>
+              <p>
+                <strong>Working memory</strong><br />A relevant mix of both,
+                assembled for the current prompt.
+              </p>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
-  </div>
-  <div class="scroll-indicator" id="scroll-indicator">
-    <div class="scroll-mouse"></div>
-    <span>Scroll to explore</span>
-  </div>
-</section>
+      </section>
 
-<div class="section" style="padding-top:0;padding-bottom:0">
-  <div class="section-inner">
-    <div class="stats-glass">
-      <div class="stats-bar" id="stats-bar">
-        <div class="stat-item"><div class="stat-value">9</div><div class="stat-label">MCP Tools to<br>Manage Memory</div></div>
-        <div class="stat-item"><div class="stat-value">5</div><div class="stat-label">Lifecycle<br>Hooks</div></div>
-        <div class="stat-item"><div class="stat-value">467+</div><div class="stat-label">Tests<br>Passing</div></div>
-        <div class="stat-item"><div class="stat-value">&lt;100ms</div><div class="stat-label">Instant<br>Injection</div></div>
-        <div class="stat-item"><div class="stat-value">BGE-M3</div><div class="stat-label">Production-Grade<br>Embeddings</div></div>
-      </div>
-    </div>
-  </div>
-</div>
+      <section
+        class="section shell principles-section"
+        aria-labelledby="principles-title"
+      >
+        <div class="principles-heading">
+          <p class="section-context">Built for real repositories</p>
+          <h2 id="principles-title">
+            A memory you can<br />understand and shape.
+          </h2>
+        </div>
+        <div class="principle-list">
+          <article>
+            <span class="principle-icon" aria-hidden="true"
+              ><svg viewBox="0 0 32 32" fill="none">
+                <path d="M5 24V13m11 11V6m11 18V16M2 28h28" />
+                <circle cx="5" cy="11" r="2" />
+                <circle cx="16" cy="4" r="2" />
+                <circle cx="27" cy="14" r="2" /></svg
+            ></span>
+            <div>
+              <h3>Feedback changes what comes next.</h3>
+              <p>
+                Per-lesson Thompson sampling learns which lessons help. A
+                separate category-level loop tracks reliability across areas
+                like testing and code changes.
+              </p>
+            </div>
+          </article>
+          <article>
+            <span class="principle-icon" aria-hidden="true"
+              ><svg viewBox="0 0 32 32" fill="none">
+                <path d="M4 9h9l3 4h12v14H4V9Z" />
+                <path d="M4 9V5h9l3 4h12v4M10 18h12M10 22h7" /></svg
+            ></span>
+            <div>
+              <h3>Every project gets its own context.</h3>
+              <p>
+                Keep repository conventions where they belong. SQLite is the
+                canonical store, and lessons remain inspectable through the
+                dashboard and tools.
+              </p>
+            </div>
+          </article>
+          <article>
+            <span class="principle-icon" aria-hidden="true"
+              ><svg viewBox="0 0 32 32" fill="none">
+                <circle cx="14" cy="14" r="9" />
+                <path d="m21 21 7 7M10 14h8M14 10v8" /></svg
+            ></span>
+            <div>
+              <h3>Start simple. Add semantic search.</h3>
+              <p>
+                Lexical search works by default. Opt in to local semantic
+                retrieval with bge-small-en-v1.5; the optional LanceDB cache
+                remains derived data.
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
 
-<section class="section" id="how-it-works">
-  <div class="section-inner">
-    <div class="glass-panel">
-      <div class="section-label violet">How It Works</div>
-      <h2 class="section-title">Five steps to a smarter AI</h2>
-      <p class="section-desc">SmartAssist creates a reinforcement learning loop that turns every correction into permanent improvement.</p>
-      <div class="pipeline">
-        <div class="pipeline-step"><div class="pipeline-step-num">1</div><h3>Seed</h3><p>Deep analysis creates architect-level lessons from your codebase</p></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="pipeline-step-num">2</div><h3>Inject</h3><p>Dual-memory: project rules + past corrections on every prompt</p></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="pipeline-step-num">3</div><h3>Feedback</h3><p>Give <code>:)</code> or <code>:(</code> &mdash; per-lesson Thompson Sampling learns</p></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="pipeline-step-num">4</div><h3>Rank</h3><p>Proven lessons rank higher, bad lessons sink, new ones explore</p></div>
-        <div class="pipeline-connector"></div>
-        <div class="pipeline-step"><div class="pipeline-step-num">5</div><h3>Improve</h3><p>Your AI gets it right the first time &mdash; loop repeats</p></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="features">
-  <div class="section-inner">
-    <div class="glass-panel">
-      <div class="section-label blue">Features</div>
-      <h2 class="section-title">Everything you need for AI memory</h2>
-      <p class="section-desc">A complete system that captures, stores, ranks, and retrieves project-specific knowledge.</p>
-      <div class="features-grid">
-        <div class="feature-card" style="--card-accent: var(--violet)">
-          <div class="feature-icon" style="background:rgba(139,92,246,.1);color:var(--violet)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      <section
+        class="tools-section section"
+        id="tools"
+        aria-labelledby="tools-title"
+      >
+        <div class="shell">
+          <div class="section-intro">
+            <div>
+              <p class="section-context">Your memory, at your command</p>
+              <h2 id="tools-title">Open the toolbox.</h2>
+            </div>
+            <p>
+              Search what’s been learned. Inspect the feedback. Refine the
+              lessons. Nine MCP tools put the memory in your conversation.
+            </p>
           </div>
-          <h3>Find the Right Lesson, Every Time</h3>
-          <p>BGE-M3 + LanceDB hybrid search with cross-encoder reranking</p>
-        </div>
-        <div class="feature-card" style="--card-accent: var(--blue)">
-          <div class="feature-icon" style="background:rgba(56,189,248,.1);color:var(--blue)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          <div class="tools-workbench">
+            <div
+              class="tool-tabs"
+              role="tablist"
+              aria-label="MCP tools"
+              aria-orientation="vertical"
+            >
+              <button
+                type="button"
+                role="tab"
+                id="tool-0"
+                aria-selected="true"
+                aria-controls="tool-panel"
+                data-tool="0"
+              >
+                rag_search<span>Find context</span></button
+              ><button
+                type="button"
+                role="tab"
+                id="tool-1"
+                aria-selected="false"
+                aria-controls="tool-panel"
+                tabindex="-1"
+                data-tool="1"
+              >
+                rag_dashboard<span>Inspect</span></button
+              ><button
+                type="button"
+                role="tab"
+                id="tool-2"
+                aria-selected="false"
+                aria-controls="tool-panel"
+                tabindex="-1"
+                data-tool="2"
+              >
+                rag_feedback<span>Give feedback</span></button
+              ><button
+                type="button"
+                role="tab"
+                id="tool-3"
+                aria-selected="false"
+                aria-controls="tool-panel"
+                tabindex="-1"
+                data-tool="3"
+              >
+                apply_feedback_protocol<span>Learn</span></button
+              ><button
+                type="button"
+                role="tab"
+                id="tool-4"
+                aria-selected="false"
+                aria-controls="tool-panel"
+                tabindex="-1"
+                data-tool="4"
+              >
+                create_lesson<span>Remember</span></button
+              ><button
+                type="button"
+                role="tab"
+                id="tool-5"
+                aria-selected="false"
+                aria-controls="tool-panel"
+                tabindex="-1"
+                data-tool="5"
+              >
+                compare_lesson<span>Compare</span></button
+              ><button
+                type="button"
+                role="tab"
+                id="tool-6"
+                aria-selected="false"
+                aria-controls="tool-panel"
+                tabindex="-1"
+                data-tool="6"
+              >
+                boost_lesson<span>Reinforce</span></button
+              ><button
+                type="button"
+                role="tab"
+                id="tool-7"
+                aria-selected="false"
+                aria-controls="tool-panel"
+                tabindex="-1"
+                data-tool="7"
+              >
+                demote_lesson<span>Reconsider</span></button
+              ><button
+                type="button"
+                role="tab"
+                id="tool-8"
+                aria-selected="false"
+                aria-controls="tool-panel"
+                tabindex="-1"
+                data-tool="8"
+              >
+                merge_lessons<span>Consolidate</span>
+              </button>
+            </div>
+            <div
+              class="tool-panel"
+              role="tabpanel"
+              id="tool-panel"
+              aria-labelledby="tool-0"
+              tabindex="0"
+            >
+              <span class="tool-call-icon" aria-hidden="true">⌕</span>
+              <h3 id="tool-title">Find the lesson that fits.</h3>
+              <p id="tool-description">
+                Search project rules and past corrections using the same ranking
+                path as the prompt hook.
+              </p>
+              <div class="tool-example">
+                <span>Example request</span
+                ><code id="tool-example"
+                  >“Search our memory for design-system conventions.”</code
+                >
+              </div>
+              <p class="tool-note" id="tool-note">
+                Returns relevant rules and past corrections, kept
+                distinguishable in the result.
+              </p>
+              <a
+                class="text-link"
+                href="https://github.com/jnrahme/SmartAssist#mcp-tools"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Read the tool reference <span aria-hidden="true">+</span></a
+              >
+            </div>
           </div>
-          <h3>Lessons That Prove Themselves</h3>
-          <p>Per-lesson Thompson Sampling &mdash; proven lessons rank higher, new ones get fair exploration, bad ones sink automatically</p>
+          <noscript
+            ><p class="noscript-note">
+              Tool overview: rag_search searches context; rag_dashboard shows
+              reliability; rag_feedback records feedback;
+              apply_feedback_protocol manages feedback lessons; create_lesson
+              stores a lesson; compare_lesson drafts without storage;
+              boost_lesson reinforces; demote_lesson reduces priority;
+              merge_lessons consolidates overlapping lessons.
+            </p></noscript
+          >
         </div>
-        <div class="feature-card" style="--card-accent: var(--emerald)">
-          <div class="feature-icon" style="background:rgba(52,211,153,.1);color:var(--emerald)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      </section>
+
+      <section
+        class="section shell install-section"
+        id="install"
+        aria-labelledby="install-title"
+      >
+        <div class="install-intro">
+          <p class="section-context">Make the next session count</p>
+          <h2 id="install-title">Good feedback.<br />Now with a future.</h2>
+          <p>
+            Install from the GitHub repository, choose your agent, and start
+            teaching your project’s way of working.
+          </p>
+          <div class="install-requirements">
+            <span>Python 3.10+</span><span>pipx</span><span>BUSL-1.1</span>
           </div>
-          <h3>Context at the Right Moment</h3>
-          <p>5 lifecycle hooks inject knowledge on prompt, session start, and tool use</p>
+          <a
+            class="text-link"
+            href="https://github.com/jnrahme/SmartAssist#install"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Full setup guide <span aria-hidden="true">+</span></a
+          >
         </div>
-        <div class="feature-card" style="--card-accent: var(--pink)">
-          <div class="feature-icon" style="background:rgba(232,121,249,.1);color:var(--pink)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 6v6m-7-3.5l5.2-3m3.6-2.1L19 1.5m0 17l-5.2-3m-3.6-2.1L5 16.5"/></svg>
+        <div class="install-workbench">
+          <div
+            class="install-tabs"
+            role="tablist"
+            aria-label="Installation instructions"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="install-claude"
+              aria-selected="true"
+              aria-controls="install-panel-claude"
+              data-install="claude"
+            >
+              Claude Code</button
+            ><button
+              type="button"
+              role="tab"
+              id="install-codex"
+              aria-selected="false"
+              aria-controls="install-panel-codex"
+              tabindex="-1"
+              data-install="codex"
+            >
+              Codex</button
+            ><button
+              type="button"
+              role="tab"
+              id="install-local"
+              aria-selected="false"
+              aria-controls="install-panel-local"
+              tabindex="-1"
+              data-install="local"
+            >
+              Local checkout
+            </button>
           </div>
-          <h3>Full Control From Any Conversation</h3>
-          <p>9 MCP tools to search, inspect, compare, and evolve lessons from any conversation</p>
-        </div>
-        <div class="feature-card" style="--card-accent: var(--amber)">
-          <div class="feature-icon" style="background:rgba(251,191,36,.1);color:var(--amber)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <div
+            class="install-panel"
+            id="install-panel-claude"
+            role="tabpanel"
+            aria-labelledby="install-claude"
+            tabindex="0"
+          >
+            <h3>Install SmartAssist</h3>
+            <div class="command-row">
+              <code
+                >pipx install
+                git+https://github.com/jnrahme/SmartAssist.git</code
+              ><button
+                type="button"
+                class="copy-button"
+                data-copy="pipx install git+https://github.com/jnrahme/SmartAssist.git"
+                aria-label="Copy install command"
+              >
+                Copy
+              </button>
+            </div>
+            <h3>Then, inside your project</h3>
+            <div class="command-row">
+              <code>smartassist setup</code
+              ><button
+                type="button"
+                class="copy-button"
+                data-copy="smartassist setup"
+                aria-label="Copy Claude Code setup command"
+              >
+                Copy
+              </button>
+            </div>
+            <p class="install-help">
+              Sets up MCP, hooks, and project memory for Claude Code.
+            </p>
           </div>
-          <h3>Dual-Memory Injection</h3>
-          <p>MemAlign pattern: injects project rules (semantic memory) alongside past corrections (episodic memory) for richer context</p>
-        </div>
-        <div class="feature-card" style="--card-accent: var(--cyan)">
-          <div class="feature-icon" style="background:rgba(34,211,238,.1);color:var(--cyan)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+          <div
+            class="install-panel"
+            id="install-panel-codex"
+            role="tabpanel"
+            aria-labelledby="install-codex"
+            tabindex="0"
+          >
+            <h3>Install SmartAssist</h3>
+            <div class="command-row">
+              <code
+                >pipx install
+                git+https://github.com/jnrahme/SmartAssist.git</code
+              ><button
+                type="button"
+                class="copy-button"
+                data-copy="pipx install git+https://github.com/jnrahme/SmartAssist.git"
+                aria-label="Copy install command"
+              >
+                Copy
+              </button>
+            </div>
+            <h3>Then, inside your project</h3>
+            <div class="command-row">
+              <code>smartassist setup-agent codex</code
+              ><button
+                type="button"
+                class="copy-button"
+                data-copy="smartassist setup-agent codex"
+                aria-label="Copy Codex setup command"
+              >
+                Copy
+              </button>
+            </div>
+            <p class="install-help">
+              Registers MCP and the native instruction surface for Codex.
+            </p>
           </div>
-          <h3>Every Repo Gets Its Own Brain</h3>
-          <p>Isolated lessons, vectors, and analytics per project</p>
-        </div>
-        <div class="feature-card" style="--card-accent: var(--rose)">
-          <div class="feature-icon" style="background:rgba(251,113,133,.1);color:var(--rose)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <div
+            class="install-panel"
+            id="install-panel-local"
+            role="tabpanel"
+            aria-labelledby="install-local"
+            tabindex="0"
+          >
+            <h3>Get the source</h3>
+            <div class="command-row">
+              <code>git clone https://github.com/jnrahme/SmartAssist.git</code
+              ><button
+                type="button"
+                class="copy-button"
+                data-copy="git clone https://github.com/jnrahme/SmartAssist.git"
+                aria-label="Copy clone command"
+              >
+                Copy
+              </button>
+            </div>
+            <h3>Install from the checkout</h3>
+            <div class="command-row">
+              <code>cd SmartAssist &amp;&amp; pipx install .</code
+              ><button
+                type="button"
+                class="copy-button"
+                data-copy="cd SmartAssist &amp;&amp; pipx install ."
+                aria-label="Copy local install command"
+              >
+                Copy
+              </button>
+            </div>
+            <p class="install-help">
+              Then run <code>smartassist setup</code> inside the project you
+              want to teach.
+            </p>
           </div>
-          <h3>Deep Seed &mdash; Architect-Level Onboarding</h3>
-          <p>Analyzes git history, PR reviews, configs, and code structure to create 30-80 lessons automatically &mdash; scaled to your codebase complexity</p>
-        </div>
-        <div class="feature-card" style="--card-accent: var(--amber)">
-          <div class="feature-icon" style="background:rgba(251,191,36,.1);color:var(--amber)">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <div class="install-bottom">
+            <span class="install-check" aria-hidden="true">✓</span>
+            <p>
+              GitHub source installation is supported today. PyPI, npm,
+              Homebrew, and a hosted installer are not published yet.
+            </p>
           </div>
-          <h3>Setup Surfaces For 6 AI Agents</h3>
-          <p>Claude Code, Codex, Gemini, ChatGPT, Amp, OpenCode &mdash; Claude is the most deeply validated today, and <code>setup-agent all</code> wires the rest.</p>
+          <p
+            id="copy-status"
+            class="copy-status"
+            role="status"
+            aria-live="polite"
+          ></p>
         </div>
+      </section>
+
+      <section
+        class="section shell support-section"
+        id="agent-support"
+        aria-labelledby="support-title"
+      >
+        <div>
+          <p class="section-context">A clear view of what’s supported</p>
+          <h2 id="support-title">Use your agent.<br />Know the difference.</h2>
+          <p class="support-intro">
+            One feedback workflow, with delivery shaped by each agent’s
+            capabilities.
+          </p>
+        </div>
+        <div class="support-list">
+          <article>
+            <h3>Claude Code</h3>
+            <span class="support-tag">Deepest validation</span>
+            <p>
+              Automatic memory injection on every prompt, five lifecycle hooks,
+              and MCP tools.
+            </p>
+          </article>
+          <article>
+            <h3>Codex</h3>
+            <span class="support-tag">Setup + targeted validation</span>
+            <p>
+              MCP tools and global agent instructions, without Claude’s
+              automatic prompt hooks.
+            </p>
+          </article>
+          <article>
+            <h3>Gemini, ChatGPT, Amp, OpenCode</h3>
+            <span class="support-tag tag-muted">Adapters available</span>
+            <p>
+              Native setup surfaces and the shared feedback protocol. Broader
+              runtime validation is still needed.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section shell faq-section" aria-labelledby="faq-title">
+        <h2 id="faq-title">A few good questions.</h2>
+        <div class="faq-list">
+          <details>
+            <summary>Does this retrain the AI model?</summary>
+            <p>
+              No. SmartAssist stores project lessons and past corrections, then
+              surfaces relevant context. Feedback changes the lesson ranking; it
+              does not update the underlying model’s weights.
+            </p>
+          </details>
+          <details>
+            <summary>Where does the memory live?</summary>
+            <p>
+              In your project’s local
+              <code>.claude/smartassist/data/</code> directory, with SQLite as
+              the canonical store. You can inspect it with the dashboard and
+              memory tools. Optional embedding and deep-seeding features have
+              their own configuration.
+            </p>
+          </details>
+          <details>
+            <summary>Does it remember everything I type?</summary>
+            <p>
+              SmartAssist focuses on reusable feedback and project guidance. The
+              feedback workflow can deduplicate, reinforce, merge, or create
+              lessons. This website’s examples do not connect to or change your
+              actual memory.
+            </p>
+          </details>
+          <details>
+            <summary>Can I change what it has learned?</summary>
+            <p>
+              Yes. Use the MCP tools to search, reinforce, demote, retire, or
+              merge lessons. The memory is something you can inspect and shape
+              as your project evolves.
+            </p>
+          </details>
+          <details>
+            <summary>How do I get help or contribute?</summary>
+            <p>
+              Start with
+              <a
+                href="https://github.com/jnrahme/SmartAssist/discussions"
+                target="_blank"
+                rel="noopener noreferrer"
+                >GitHub Discussions</a
+              >, or
+              <a
+                href="https://github.com/jnrahme/SmartAssist/issues/new/choose"
+                target="_blank"
+                rel="noopener noreferrer"
+                >open a feedback or setup issue</a
+              >. The repository includes contribution and security guidance.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="closing-section">
+        <div class="shell closing-layout">
+          <h2>Keep the lesson.<br />Find your flow.</h2>
+          <div>
+            <p>
+              A little less repeating yourself.<br />A little more building
+              what’s next.
+            </p>
+            <a href="#install" class="button button-light"
+              >Get started with SmartAssist</a
+            >
+          </div>
+          <svg
+            class="closing-mark"
+            viewBox="0 0 240 240"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M40 70h105a45 45 0 0 1 0 90H40V70Z" />
+            <path d="M200 160H95a45 45 0 0 1 0-90h105v90Z" />
+            <path d="M75 30v180M165 30v180" />
+          </svg>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer shell">
+      <div>
+        <a class="brand" href="#main"
+          ><svg
+            class="brand-mark"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M6 10h14a6 6 0 0 1 0 12H6V10Z" />
+            <path d="M26 22H12a6 6 0 0 1 0-12h14v12Z" />
+            <path d="M10 5v22M22 5v22" /></svg
+          ><span>SmartAssist</span></a
+        >
+        <p>Built by Joey Rahme. Source available under BUSL-1.1.</p>
       </div>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="tools">
-  <div class="section-inner">
-    <div class="glass-panel">
-      <div class="section-label cyan">MCP Tools</div>
-      <h2 class="section-title">Full control over your knowledge base</h2>
-      <p class="section-desc">Nine MCP tools let you and your AI manage lessons directly from any conversation.</p>
-      <div class="tools-layout">
-        <div class="tool-list">
-          <button class="tool-list-item active" onclick="switchTool(0)">rag_search</button>
-          <button class="tool-list-item" onclick="switchTool(1)">rag_dashboard</button>
-          <button class="tool-list-item" onclick="switchTool(2)">rag_feedback</button>
-          <button class="tool-list-item" onclick="switchTool(3)">apply_feedback_protocol</button>
-          <button class="tool-list-item" onclick="switchTool(4)">create_lesson</button>
-          <button class="tool-list-item" onclick="switchTool(5)">compare_lesson</button>
-          <button class="tool-list-item" onclick="switchTool(6)">boost_lesson</button>
-          <button class="tool-list-item" onclick="switchTool(7)">demote_lesson</button>
-          <button class="tool-list-item" onclick="switchTool(8)">merge_lessons</button>
-        </div>
-        <div class="tool-detail">
-          <div class="tool-detail-name">rag_search</div>
-          <div class="tool-detail-desc">Search your project knowledge base for relevant lessons, corrections, and conventions.</div>
-          <div class="tool-detail-example"><span style="color:var(--emerald)">&gt;</span> rag_search("database testing patterns")<br><br>Found 3 lessons:<br>&nbsp;&nbsp;#47 Use real DB connections in tests<br>&nbsp;&nbsp;#23 Prefer transactions for test isolation<br>&nbsp;&nbsp;#51 Mock only external APIs</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="install">
-  <div class="section-inner">
-    <div class="glass-panel">
-      <div class="section-label amber">Install</div>
-      <h2 class="section-title">Install from GitHub today.</h2>
-      <p class="section-desc">The supported path right now is the GitHub source install. Package registries and one-line installer endpoints are not published yet.</p>
-
-      <div class="install-tabs" role="tablist">
-        <button class="install-tab active" onclick="switchTab('pip')" role="tab">GitHub (pipx)</button>
-        <button class="install-tab" onclick="switchTab('npm')" role="tab">Local checkout</button>
-        <button class="install-tab" onclick="switchTab('brew')" role="tab">Other agents</button>
-        <button class="install-tab" onclick="switchTab('curl')" role="tab">Package status</button>
-      </div>
-
-      <div class="install-panel" id="panel-brew">
-        <div class="install-cmd">
-          <code><span class="prompt">$</span> pipx install git+https://github.com/jnrahme/SmartAssist.git</code>
-          <button class="copy-btn" onclick="copyCmd(this, 'pipx install git+https://github.com/jnrahme/SmartAssist.git')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
-        </div>
-        <div class="install-step-header">Then register the agent you care about:</div>
-        <div class="install-cmd">
-          <code><span class="prompt">$</span> smartassist setup-agent codex</code>
-          <button class="copy-btn" onclick="copyCmd(this, 'smartassist setup-agent codex')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
-        </div>
-        <p class="install-note">Use <code>smartassist setup</code> for Claude Code, or <code>smartassist setup-agent all</code> to print/apply every supported agent adapter.</p>
-      </div>
-      <div class="install-panel" id="panel-curl">
-        <div class="install-step-header">Not published yet</div>
-        <div style="padding:18px 20px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)">
-          <p style="font-size:.86rem;color:var(--white);margin-bottom:10px">These install channels are still planned:</p>
-          <ul style="margin:0;padding-left:18px;color:var(--dim);font-size:.8rem;line-height:1.7">
-            <li><code>pipx install smartassist</code></li>
-            <li><code>npm install -g smartassist-memory</code></li>
-            <li><code>brew install smartassist-memory/tap/smartassist</code></li>
-            <li><code>curl -fsSL https://smartassist-memory.com/install | sh</code></li>
-          </ul>
-          <p style="font-size:.78rem;color:var(--dim);margin-top:12px">Use the GitHub install tab today. This panel will be updated when a package channel is actually live.</p>
-        </div>
-      </div>
-      <div class="install-panel" id="panel-npm">
-        <div class="install-cmd">
-          <code><span class="prompt">$</span> git clone https://github.com/jnrahme/SmartAssist.git</code>
-          <button class="copy-btn" onclick="copyCmd(this, 'git clone https://github.com/jnrahme/SmartAssist.git')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
-        </div>
-        <div class="install-step-header">Then run:</div>
-        <div class="install-cmd">
-          <code><span class="prompt">$</span> cd SmartAssist && pipx install .</code>
-          <button class="copy-btn" onclick="copyCmd(this, 'cd SmartAssist && pipx install .')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
-        </div>
-        <p class="install-note">Best for local development and testing SmartAssist from a checkout before package channels are published.</p>
-      </div>
-      <div class="install-panel active" id="panel-pip">
-        <div class="install-cmd">
-          <code><span class="prompt">$</span> pipx install git+https://github.com/jnrahme/SmartAssist.git</code>
-          <button class="copy-btn" onclick="copyCmd(this, 'pipx install git+https://github.com/jnrahme/SmartAssist.git')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
-        </div>
-        <div class="install-step-header">Then run:</div>
-        <div class="install-cmd">
-          <code><span class="prompt">$</span> cd my-project && smartassist setup</code>
-          <button class="copy-btn" onclick="copyCmd(this, 'cd my-project && smartassist setup')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>
-        </div>
-        <p class="install-note">This is the supported install path today. For extra agents after install, use <code>smartassist setup-agent &lt;agent&gt;</code>.</p>
-      </div>
-
-      <p class="install-compat-line">Supported today: GitHub source install &middot; Python 3.10+ &middot; Project-scoped setup for Claude Code plus adapter setup for other agents</p>
-
-      <div style="margin-top:24px;padding:16px 20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r)">
-        <p style="font-size:.88rem;font-weight:700;color:var(--white);margin-bottom:10px">Register with any AI agent</p>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:var(--mono);font-size:.76rem">
-          <div style="padding:8px 10px;background:var(--bg);border-radius:8px;color:var(--emerald)"><span style="color:var(--dim)">Claude:</span> smartassist setup</div>
-          <div style="padding:8px 10px;background:var(--bg);border-radius:8px;color:var(--blue)"><span style="color:var(--dim)">Codex:</span> smartassist setup-agent codex</div>
-          <div style="padding:8px 10px;background:var(--bg);border-radius:8px;color:var(--amber)"><span style="color:var(--dim)">Gemini:</span> smartassist setup-agent gemini</div>
-          <div style="padding:8px 10px;background:var(--bg);border-radius:8px;color:var(--pink)"><span style="color:var(--dim)">ChatGPT:</span> smartassist setup-agent chatgpt</div>
-          <div style="padding:8px 10px;background:var(--bg);border-radius:8px;color:var(--cyan)"><span style="color:var(--dim)">Amp:</span> smartassist setup-agent amp</div>
-          <div style="padding:8px 10px;background:var(--bg);border-radius:8px;color:var(--violet)"><span style="color:var(--dim)">OpenCode:</span> smartassist setup-agent opencode</div>
-        </div>
-        <p style="font-size:.74rem;color:var(--dim);margin-top:10px">All agents get the same MCP tools and learning loop. Claude Code gets the richest experience with automatic hook injection on every prompt.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section cta-section">
-  <div class="section-inner">
-    <h2 class="cta-title">Stop Repeating Yourself to Your AI</h2>
-    <p class="cta-desc">Install SmartAssist and make every project smarter from day one.</p>
-    <a href="#install" class="btn-primary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      Install SmartAssist
-    </a>
-    <p class="cta-sub">BUSL-1.1 licensed &middot; Works with Claude Code, Codex, Gemini, ChatGPT, Amp, and OpenCode</p>
-  </div>
-</section>
-
-<footer class="footer">
-  <div class="footer-left">Built by <strong>Joey Rahme</strong> &mdash; BUSL-1.1 License</div>
-  <div class="footer-links">
-    <a href="https://github.com/jnrahme/SmartAssist" target="_blank">GitHub</a>
-    <a href="https://github.com/jnrahme/SmartAssist/discussions" target="_blank">Discussions</a>
-    <a href="https://github.com/jnrahme/SmartAssist/issues/new/choose" target="_blank">Feedback</a>
-    <a href="https://github.com/jnrahme/SmartAssist/blob/main/CONTRIBUTING.md" target="_blank">Contributing</a>
-    <a href="https://github.com/jnrahme/SmartAssist/security/policy" target="_blank">Security</a>
-    <a href="#install">Install</a>
-  </div>
-</footer>
-
-</div>
-
-<script type="module">
-import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-
-const container = document.getElementById('scene-container');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setClearColor(0x030712, 1);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-container.appendChild(renderer.domElement);
-
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
-camera.position.z = 50;
-
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 1.2, 0.5, 0.35);
-composer.addPass(bloom);
-
-// --- CONFIG ---
-const NODE_COUNT = 10000;
-const CONN_DIST = 3;
-const SPREAD = 28;
-const PULSE_COUNT = 300;
-const colors = [
-  new THREE.Color(0x8b5cf6),
-  new THREE.Color(0x38bdf8),
-  new THREE.Color(0xe879f9),
-  new THREE.Color(0x34d399),
-  new THREE.Color(0x22d3ee),
-];
-
-// --- NODES as Points (single draw call, custom shader for round glowing dots) ---
-const nodePositions = new Float32Array(NODE_COUNT * 3);
-const nodeColors = new Float32Array(NODE_COUNT * 3);
-const nodeSizes = new Float32Array(NODE_COUNT);
-const nodeData = []; // store per-node metadata for animation
-
-for (let i = 0; i < NODE_COUNT; i++) {
-  const theta = Math.random() * Math.PI * 2;
-  const phi = Math.acos(2 * Math.random() - 1);
-  // Two spheres: left hemisphere and right hemisphere
-  const hR = SPREAD * 0.65;
-  const gap = 0.3;
-  const r = hR * (Math.random() < 0.97 ? (0.92 + Math.random() * 0.08) : (0.3 + Math.random() * 0.5));
-  let x = r * Math.sin(phi) * Math.cos(theta);
-  let y = r * Math.sin(phi) * Math.sin(theta);
-  let z = r * Math.cos(phi);
-  // Shape each hemisphere: wider front-to-back (z), shorter (y), narrower side-to-side (x)
-  x *= 0.7;
-  y *= 0.65;
-  z *= 1.1;
-  // Flatten the inner face: push nodes outward on x so inner side is flatter
-  const isRight = i < NODE_COUNT / 2;
-  if (isRight && x < 0) x *= 0.1;
-  if (!isRight && x > 0) x *= 0.1;
-  // Flatten bottom slightly
-  if (y < -hR * 0.3) y = -hR * 0.3 + (y + hR * 0.3) * 0.3;
-  // Offset hemispheres
-  const offset = isRight ? (hR * 0.15 + gap) : -(hR * 0.15 + gap);
-
-  nodePositions[i * 3] = x + offset;
-  nodePositions[i * 3 + 1] = y;
-  nodePositions[i * 3 + 2] = z;
-
-  const color = colors[Math.floor(Math.random() * colors.length)];
-  nodeColors[i * 3] = color.r;
-  nodeColors[i * 3 + 1] = color.g;
-  nodeColors[i * 3 + 2] = color.b;
-
-  nodeSizes[i] = 4.0 + Math.random() * 5.0;
-
-  nodeData.push({
-    ox: nodePositions[i*3], oy: nodePositions[i*3+1], oz: nodePositions[i*3+2],
-    phase: Math.random() * Math.PI * 2,
-    speed: 0.2 + Math.random() * 0.3,
-    color,
-  });
-}
-
-const nodeGeo = new THREE.BufferGeometry();
-nodeGeo.setAttribute('position', new THREE.BufferAttribute(nodePositions, 3));
-nodeGeo.setAttribute('color', new THREE.BufferAttribute(nodeColors, 3));
-nodeGeo.setAttribute('size', new THREE.BufferAttribute(nodeSizes, 1));
-
-const nodeMat = new THREE.ShaderMaterial({
-  vertexShader: `
-    attribute float size;
-    attribute vec3 color;
-    varying vec3 vColor;
-    varying float vAlpha;
-    void main() {
-      vColor = color;
-      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = size * (200.0 / -mvPosition.z);
-      gl_Position = projectionMatrix * mvPosition;
-      vAlpha = smoothstep(200.0, 20.0, -mvPosition.z);
-    }
-  `,
-  fragmentShader: `
-    varying vec3 vColor;
-    varying float vAlpha;
-    void main() {
-      float d = length(gl_PointCoord - vec2(0.5));
-      if (d > 0.5) discard;
-      float glow = 1.0 - smoothstep(0.0, 0.5, d);
-      glow = pow(glow, 1.5);
-      gl_FragColor = vec4(vColor, glow * vAlpha * 0.9);
-    }
-  `,
-  transparent: true,
-  depthWrite: false,
-  blending: THREE.AdditiveBlending,
-});
-
-const nodeCloud = new THREE.Points(nodeGeo, nodeMat);
-scene.add(nodeCloud);
-
-// --- CONNECTIONS ---
-const MAX_LINES = 50000;
-const linePositions = new Float32Array(MAX_LINES * 6);
-const lineColors = new Float32Array(MAX_LINES * 6);
-const lineGeo = new THREE.BufferGeometry();
-lineGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
-lineGeo.setAttribute('color', new THREE.BufferAttribute(lineColors, 3));
-const lineMat = new THREE.LineBasicMaterial({
-  vertexColors: true, transparent: true, opacity: 0.55,
-  blending: THREE.AdditiveBlending, depthWrite: false,
-});
-const lines = new THREE.LineSegments(lineGeo, lineMat);
-scene.add(lines);
-
-// Pre-compute connections once at startup (avoids N^2 per frame)
-const connList = [];
-for (let i = 0; i < NODE_COUNT && connList.length < MAX_LINES; i++) {
-  for (let j = i + 1; j < NODE_COUNT && connList.length < MAX_LINES; j++) {
-    const dx = nodePositions[i*3]-nodePositions[j*3], dy = nodePositions[i*3+1]-nodePositions[j*3+1], dz = nodePositions[i*3+2]-nodePositions[j*3+2];
-    const dist = Math.sqrt(dx*dx+dy*dy+dz*dz);
-    if (dist < CONN_DIST) {
-      const alpha = (1 - dist/CONN_DIST) * 0.6;
-      const k = connList.length * 6;
-      lineColors[k]=nodeColors[i*3]*alpha; lineColors[k+1]=nodeColors[i*3+1]*alpha; lineColors[k+2]=nodeColors[i*3+2]*alpha;
-      lineColors[k+3]=nodeColors[j*3]*alpha; lineColors[k+4]=nodeColors[j*3+1]*alpha; lineColors[k+5]=nodeColors[j*3+2]*alpha;
-      connList.push([i, j, alpha]);
-    }
-  }
-}
-lineGeo.setDrawRange(0, connList.length * 2);
-lineGeo.attributes.color.needsUpdate = true;
-
-// --- PULSES ---
-const pulsePositions = new Float32Array(PULSE_COUNT * 3);
-const pulseColors = new Float32Array(PULSE_COUNT * 3);
-const pulseSizes = new Float32Array(PULSE_COUNT);
-const pulseData = [];
-
-for (let i = 0; i < PULSE_COUNT; i++) {
-  const c = colors[Math.floor(Math.random() * colors.length)];
-  pulseColors[i * 3] = c.r;
-  pulseColors[i * 3 + 1] = c.g;
-  pulseColors[i * 3 + 2] = c.b;
-  pulseSizes[i] = 0;
-  pulseData.push({
-    from: 0, to: 0, t: 0,
-    speed: 0.003 + Math.random() * 0.005,
-    active: false, cooldown: Math.random() * 150,
-  });
-}
-
-const pulseGeo = new THREE.BufferGeometry();
-pulseGeo.setAttribute('position', new THREE.BufferAttribute(pulsePositions, 3));
-pulseGeo.setAttribute('color', new THREE.BufferAttribute(pulseColors, 3));
-pulseGeo.setAttribute('size', new THREE.BufferAttribute(pulseSizes, 1));
-const pulseCloud = new THREE.Points(pulseGeo, new THREE.ShaderMaterial({
-  vertexShader: `
-    attribute float size;
-    attribute vec3 color;
-    varying vec3 vColor;
-    void main() {
-      vColor = color;
-      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = size * (200.0 / -mvPosition.z);
-      gl_Position = projectionMatrix * mvPosition;
-    }
-  `,
-  fragmentShader: `
-    varying vec3 vColor;
-    void main() {
-      float d = length(gl_PointCoord - vec2(0.5));
-      if (d > 0.5) discard;
-      float glow = 1.0 - smoothstep(0.0, 0.35, d);
-      glow = pow(glow, 2.0);
-      gl_FragColor = vec4(vColor * 1.5, glow * 0.8);
-    }
-  `,
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-}));
-scene.add(pulseCloud);
-
-// --- MOUSE & SCROLL ---
-const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
-const mouseWorld = new THREE.Vector3(); // mouse projected into 3D space for attraction
-let scrollY = 0;
-window.addEventListener('mousemove', e => {
-  mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
-  mouse.ty = -(e.clientY / window.innerHeight) * 2 + 1;
-});
-window.addEventListener('scroll', () => { scrollY = window.scrollY; }, { passive: true });
-
-function onResize() {
-  const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h);
-  composer.setSize(w, h);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-window.addEventListener('resize', onResize);
-onResize();
-
-// --- EYES (node clusters) ---
-const EYE_NODES = 1600;
-const EYE_R = 3.0;
-const eyePos = new Float32Array(EYE_NODES * 2 * 3);
-const eyeCol = new Float32Array(EYE_NODES * 2 * 3);
-const eyeSz = new Float32Array(EYE_NODES * 2);
-const eyeOrigins = [];
-const eyeColor = new THREE.Color(0xffffff);
-const eyeAccent = new THREE.Color(0x8b5cf6);
-
-for (let e = 0; e < 2; e++) {
-  for (let i = 0; i < EYE_NODES; i++) {
-    const idx = e * EYE_NODES + i;
-    const th = Math.random() * Math.PI * 2;
-    const ph = Math.acos(2 * Math.random() - 1);
-    const r = EYE_R * (Math.random() < 0.9 ? (0.85 + Math.random() * 0.15) : (0.3 + Math.random() * 0.5));
-    let x = r * Math.sin(ph) * Math.cos(th) * 1.3;  // slightly wider
-    let y = r * Math.sin(ph) * Math.sin(th) * 0.85;  // slightly shorter — rounder
-    let z = r * Math.cos(ph) * 0.6;                   // flatter front-to-back
-    // Gentle taper at ends
-    const xNorm = Math.abs(x) / (EYE_R * 1.3);
-    y *= 1 - xNorm * 0.25;
-    eyeOrigins.push({ x, y, z });
-    eyePos[idx * 3] = 0; eyePos[idx * 3 + 1] = 0; eyePos[idx * 3 + 2] = 0;
-    const c = Math.random() < 0.3 ? eyeAccent : eyeColor;
-    eyeCol[idx * 3] = c.r; eyeCol[idx * 3 + 1] = c.g; eyeCol[idx * 3 + 2] = c.b;
-    eyeSz[idx] = 2 + Math.random() * 2;
-  }
-}
-
-// Pupils — solid dark spheres
-const pupilGeo = new THREE.SphereGeometry(0.96, 16, 12);
-const pupilMat = new THREE.MeshBasicMaterial({ color: 0x030712 });
-const pupilL = new THREE.Mesh(pupilGeo, pupilMat);
-const pupilR = new THREE.Mesh(pupilGeo, pupilMat);
-pupilL.visible = false; pupilR.visible = false;
-nodeCloud.add(pupilL); nodeCloud.add(pupilR);
-// Iris ring glow
-const irisMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.6 });
-const irisGeo = new THREE.TorusGeometry(1.08, 0.18, 8, 24);
-const irisL = new THREE.Mesh(irisGeo, irisMat);
-const irisR = new THREE.Mesh(irisGeo, irisMat);
-pupilL.add(irisL); pupilR.add(irisR);
-
-const eyeGeo = new THREE.BufferGeometry();
-eyeGeo.setAttribute('position', new THREE.BufferAttribute(eyePos, 3));
-eyeGeo.setAttribute('color', new THREE.BufferAttribute(eyeCol, 3));
-eyeGeo.setAttribute('size', new THREE.BufferAttribute(eyeSz, 1));
-const eyeCloud = new THREE.Points(eyeGeo, nodeMat);
-eyeCloud.visible = false;
-nodeCloud.add(eyeCloud);
-
-// Eye connection lines
-const EYE_ML = 5000;
-const eyeLP = new Float32Array(EYE_ML * 6);
-const eyeLC = new Float32Array(EYE_ML * 6);
-const eyeLG = new THREE.BufferGeometry();
-eyeLG.setAttribute('position', new THREE.BufferAttribute(eyeLP, 3));
-eyeLG.setAttribute('color', new THREE.BufferAttribute(eyeLC, 3));
-const eyeLines = new THREE.LineSegments(eyeLG, new THREE.LineBasicMaterial({
-  vertexColors: true, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false,
-}));
-eyeLines.visible = false;
-nodeCloud.add(eyeLines);
-
-// Thread lines from brain to each eye
-const threadPos = new Float32Array(12);
-const threadGeo = new THREE.BufferGeometry();
-threadGeo.setAttribute('position', new THREE.BufferAttribute(threadPos, 3));
-const threadLine = new THREE.LineSegments(threadGeo, new THREE.LineBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.5 }));
-// Pre-compute eye connections (within each eye separately)
-const eyeConnList = [];
-const EYE_CD = 1.5;
-for (let e = 0; e < 2; e++) {
-  const base = e * EYE_NODES;
-  for (let i = 0; i < EYE_NODES && eyeConnList.length < EYE_ML; i++) {
-    for (let j = i + 1; j < EYE_NODES && eyeConnList.length < EYE_ML; j++) {
-      const oi = eyeOrigins[base + i], oj = eyeOrigins[base + j];
-      const dx = oi.x-oj.x, dy = oi.y-oj.y, dz = oi.z-oj.z;
-      const d = Math.sqrt(dx*dx+dy*dy+dz*dz);
-      if (d < EYE_CD) {
-        const a = (1-d/EYE_CD)*0.5;
-        const k = eyeConnList.length * 6;
-        eyeLC[k]=a; eyeLC[k+1]=a; eyeLC[k+2]=a*1.5;
-        eyeLC[k+3]=a; eyeLC[k+4]=a; eyeLC[k+5]=a*1.5;
-        eyeConnList.push([base+i, base+j]);
-      }
-    }
-  }
-}
-eyeLG.setDrawRange(0, eyeConnList.length * 2);
-eyeLG.attributes.color.needsUpdate = true;
-
-// --- ANIMATE ---
-const clock = new THREE.Clock();
-
-function animate() {
-  requestAnimationFrame(animate);
-  const time = clock.getElapsedTime();
-  const scrollFactor = Math.min(scrollY / window.innerHeight, 3);
-
-  // Smoothed mouse
-  mouse.x += (mouse.tx - mouse.x) * 0.04;
-  mouse.y += (mouse.ty - mouse.y) * 0.04;
-
-  // Camera: slow orbit + mouse parallax + scroll zoom
-  const camAngle = time * 0.04;
-  const camDist = 50 + scrollFactor * 30;
-  camera.position.x = Math.sin(camAngle) * camDist * 0.1 + mouse.x * 8;
-  camera.position.y = mouse.y * 5 + Math.sin(time * 0.1) * 2;
-  camera.position.z = camDist;
-  camera.lookAt(0, 0, 0);
-
-  // Bloom fades on scroll
-  bloom.strength = Math.max(0.5, 1.2 - scrollFactor * 0.3);
-
-  // Project mouse into world space for attraction effect
-  mouseWorld.set(mouse.x, mouse.y, 0.5).unproject(camera);
-  const mDir = mouseWorld.sub(camera.position).normalize();
-  const mDist = -camera.position.z / mDir.z;
-  mouseWorld.copy(camera.position).add(mDir.multiplyScalar(mDist));
-
-  // Update node positions (breathing drift + mouse attraction)
-  const ATTRACT_RADIUS = 18;
-  const ATTRACT_STRENGTH = 2.5;
-  for (let i = 0; i < NODE_COUNT; i++) {
-    const n = nodeData[i];
-    const p = n.phase;
-    let nx = n.ox + Math.sin(time * 0.15 + p * 2) * 0.8;
-    let ny = n.oy + Math.sin(time * n.speed + p) * 0.6;
-    let nz = n.oz + Math.cos(time * 0.12 + p) * 0.4;
-
-    // Mouse attraction: pull nearby nodes gently toward cursor
-    const mdx = mouseWorld.x - nx;
-    const mdy = mouseWorld.y - ny;
-    const md = Math.sqrt(mdx * mdx + mdy * mdy);
-    if (md < ATTRACT_RADIUS && md > 0.1) {
-      const pull = (1 - md / ATTRACT_RADIUS) * ATTRACT_STRENGTH;
-      nx += (mdx / md) * pull;
-      ny += (mdy / md) * pull;
-    }
-
-    nodePositions[i * 3]     = nx;
-    nodePositions[i * 3 + 1] = ny;
-    nodePositions[i * 3 + 2] = nz;
-
-    nodeSizes[i] = 4.5 + Math.sin(time * n.speed + p) * 1.2;
-  }
-  nodeGeo.attributes.position.needsUpdate = true;
-  nodeGeo.attributes.size.needsUpdate = true;
-
-  // Update pre-computed connections (positions move with breathing)
-  for (let c = 0; c < connList.length; c++) {
-    const ci2 = connList[c][0], cj2 = connList[c][1], ca = connList[c][2];
-    const k = c * 6;
-    linePositions[k]=nodePositions[ci2*3]; linePositions[k+1]=nodePositions[ci2*3+1]; linePositions[k+2]=nodePositions[ci2*3+2];
-    linePositions[k+3]=nodePositions[cj2*3]; linePositions[k+4]=nodePositions[cj2*3+1]; linePositions[k+5]=nodePositions[cj2*3+2];
-  }
-  lineGeo.attributes.position.needsUpdate = true;
-
-  // Update pulses
-  for (let i = 0; i < PULSE_COUNT; i++) {
-    const p = pulseData[i];
-    if (!p.active) {
-      p.cooldown--;
-      if (p.cooldown <= 0) {
-        if (connList.length > 0) {
-          const c = connList[Math.floor(Math.random() * connList.length)];
-          p.from = c[0]; p.to = c[1];
-          p.active = true; p.t = 0;
-        } else { p.cooldown = 10; }
-      }
-    }
-    if (p.active) {
-      p.t += p.speed;
-      if (p.t >= 1) {
-        p.active = false; p.cooldown = 50 + Math.random() * 100;
-        pulseSizes[i] = 0;
-      } else {
-        const t2 = p.t;
-        pulsePositions[i*3]   = nodePositions[p.from*3]   + (nodePositions[p.to*3]   - nodePositions[p.from*3]) * t2;
-        pulsePositions[i*3+1] = nodePositions[p.from*3+1] + (nodePositions[p.to*3+1] - nodePositions[p.from*3+1]) * t2;
-        pulsePositions[i*3+2] = nodePositions[p.from*3+2] + (nodePositions[p.to*3+2] - nodePositions[p.from*3+2]) * t2;
-        pulseSizes[i] = 3 + Math.sin(t2 * Math.PI) * 3;
-      }
-    } else {
-      pulseSizes[i] = 0;
-    }
-  }
-  pulseGeo.attributes.position.needsUpdate = true;
-  pulseGeo.attributes.size.needsUpdate = true;
-
-  // Eyes: drop in with bounce when brain tilts up, retract when tilting down
-  // Brain starts at rotation.x = -1.3 (top-down), scrolls toward 0 (front view)
-  const brainAngle = -1.3 + Math.sin(time * 0.04) * 0.15 + scrollFactor * 0.7;
-  // Eyes appear when brain tilts past -0.8 (showing front), disappear when past -0.3
-  const eyeRaw = Math.max(0, Math.min(1, (brainAngle + 0.9) / 0.6));
-  // Smooth ease-out
-  const eyeProgress = eyeRaw * eyeRaw * (3 - 2 * eyeRaw);
-  const eyeDrop = eyeProgress * 14;
-  // Retract smoothly
-  const retract = Math.max(0, (brainAngle + 0.2) / 0.6);
-  const retractSmooth = retract * retract * 10;
-  const eyeVisible = eyeProgress > 0.01;
-  eyeCloud.visible = eyeVisible;
-  eyeLines.visible = eyeVisible;
-  pupilL.visible = eyeVisible;
-  pupilR.visible = eyeVisible;
-
-  if (eyeVisible) {
-    const centers = [{ cx: -5.6, cy: -eyeDrop, cz: 8 + retractSmooth }, { cx: 5.6, cy: -eyeDrop, cz: 8 + retractSmooth }];
-    const s = eyeProgress;
-    for (let e = 0; e < 2; e++) {
-      const c = centers[e];
-      for (let i = 0; i < EYE_NODES; i++) {
-        const idx = e * EYE_NODES + i;
-        const o = eyeOrigins[idx];
-        eyePos[idx*3] = c.cx + o.x * s;
-        eyePos[idx*3+1] = c.cy + o.y * s;
-        eyePos[idx*3+2] = c.cz + o.z * s;
-        eyeSz[idx] = (2 + Math.sin(time * 0.5 + i * 0.1) * 0.3) * s;
-      }
-    }
-    // Update pre-computed eye connections
-    for (let c = 0; c < eyeConnList.length; c++) {
-      const ei = eyeConnList[c][0], ej = eyeConnList[c][1];
-      const k = c * 6;
-      eyeLP[k]=eyePos[ei*3]; eyeLP[k+1]=eyePos[ei*3+1]; eyeLP[k+2]=eyePos[ei*3+2];
-      eyeLP[k+3]=eyePos[ej*3]; eyeLP[k+4]=eyePos[ej*3+1]; eyeLP[k+5]=eyePos[ej*3+2];
-    }
-    eyeGeo.attributes.position.needsUpdate = true;
-    eyeGeo.attributes.size.needsUpdate = true;
-    eyeLG.attributes.position.needsUpdate = true;
-    // Position pupils at center of each eye
-    const pScale = eyeProgress;
-    pupilL.position.set(centers[0].cx, centers[0].cy, centers[0].cz + 1.5 * pScale);
-    pupilR.position.set(centers[1].cx, centers[1].cy, centers[1].cz + 1.5 * pScale);
-    pupilL.scale.setScalar(pScale);
-    pupilR.scale.setScalar(pScale);
-  }
-
-  // Top-down view, gentle up/down tilt only
-  nodeCloud.rotation.x = -1.3 + Math.sin(time * 0.04) * 0.15 + scrollFactor * 0.7;
-  nodeCloud.rotation.y = 0;
-  nodeCloud.rotation.z = 0;
-  lines.rotation.copy(nodeCloud.rotation);
-  pulseCloud.rotation.copy(nodeCloud.rotation);
-
-  composer.render();
-}
-animate();
-
-// --- GSAP Animations ---
-gsap.registerPlugin(ScrollTrigger);
-
-gsap.to('#hero-content', {
-  opacity: 1, y: 0, duration: 0.9,
-  ease: 'power2.out', delay: 0.2,
-  onComplete: () => {
-    ScrollTrigger.create({
-      trigger: '#hero',
-      start: 'top top',
-      end: 'bottom top',
-      scrub: true,
-      animation: gsap.fromTo('#hero-content',
-        { opacity: 1, y: 0 },
-        { opacity: 0, y: -100 }
-      ),
-    });
-  }
-});
-gsap.to('#scroll-indicator', {
-  opacity: 1, duration: 1, delay: 1.2,
-});
-ScrollTrigger.create({
-  trigger: '#hero',
-  start: '10% top',
-  end: '30% top',
-  scrub: true,
-  animation: gsap.fromTo('#scroll-indicator', { opacity: 1 }, { opacity: 0 }),
-});
-
-ScrollTrigger.create({
-  start: 50,
-  onEnter: () => document.getElementById('nav').classList.add('scrolled'),
-  onLeaveBack: () => document.getElementById('nav').classList.remove('scrolled'),
-});
-
-document.querySelectorAll('.glass-panel').forEach(panel => {
-  gsap.from(panel, {
-    scrollTrigger: { trigger: panel, start: 'top 85%', end: 'top 50%', scrub: false },
-    y: 60, opacity: 0,
-    duration: 0.7, ease: 'power2.out',
-  });
-});
-
-document.querySelectorAll('.feature-card').forEach((card, i) => {
-  gsap.from(card, {
-    scrollTrigger: { trigger: card, start: 'top 90%' },
-    y: 30, opacity: 0,
-    duration: 0.5, delay: i % 3 * 0.08, ease: 'power2.out',
-  });
-});
-
-// Pipeline steps stagger
-document.querySelectorAll('.pipeline-step').forEach((step, i) => {
-  gsap.from(step, {
-    scrollTrigger: { trigger: step, start: 'top 88%' },
-    y: 30, opacity: 0,
-    duration: 0.5, delay: i * 0.12, ease: 'power2.out',
-  });
-});
-
-// Pipeline connectors fade in after their left step
-document.querySelectorAll('.pipeline-connector').forEach((conn, i) => {
-  gsap.from(conn, {
-    scrollTrigger: { trigger: conn, start: 'top 88%' },
-    opacity: 0,
-    duration: 0.3, delay: i * 0.12 + 0.1, ease: 'power2.out',
-  });
-});
-
-gsap.from('.cta-title', {
-  scrollTrigger: { trigger: '.cta-section', start: 'top 80%' },
-  y: 40, opacity: 0, duration: 0.7, ease: 'power2.out',
-});
-
-// Feature card spotlight
-document.querySelectorAll('.feature-card').forEach(card => {
-  card.addEventListener('mousemove', e => {
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty('--mx', ((e.clientX - rect.left) / rect.width * 100) + '%');
-    card.style.setProperty('--my', ((e.clientY - rect.top) / rect.height * 100) + '%');
-  });
-});
-</script>
-
-<script>
-const toolData = [
-  { name: 'rag_search', desc: 'Search your project knowledge base for relevant lessons, corrections, and conventions.', example: '> rag_search("database testing patterns")\n\nFound 3 lessons:\n  #47 Use real DB connections in tests\n  #23 Prefer transactions for test isolation\n  #51 Mock only external APIs' },
-  { name: 'rag_dashboard', desc: 'View category reliability, corpus health, and feedback metrics at a glance.', example: '> rag_dashboard()\n\n  Categories:  12 active\n  Lessons:     47 total, 38 positive\n  Reliability: 81% average' },
-  { name: 'rag_feedback', desc: 'Record whether a suggestion was helpful to train the ranking system.', example: '> rag_feedback(helpful=true, category="testing", notes="The advice matched our test pattern")\n\n\u2713 Feedback recorded\n  Category reliability increased\n  Recent matching lessons strengthened' },
-  { name: 'apply_feedback_protocol', desc: 'Turn one feedback event into the right memory action: dedupe, boost, merge suggestion, or create.', example: '> apply_feedback_protocol("always use semantic theme tokens instead of hardcoded hex values")\n\n\u2713 Existing overlap detected\n  Boosted lesson #47\n  No duplicate created' },
-  { name: 'create_lesson', desc: 'Save a new project-specific lesson synthesized from the current conversation context.', example: '> create_lesson("Always use snake_case for Python functions", "code_edit")\n\n\u2713 Lesson #52 created\n  Category: code_edit\n  Embedded and indexed' },
-  { name: 'compare_lesson', desc: 'Draft a lesson for A/B comparison without committing it to the knowledge base.', example: '> compare_lesson("Prefer pathlib over os.path for filesystem paths", "code_edit")\n\n  Draft created (not saved)\n  Logged for A/B review\n  Active retrieval state unchanged' },
-  { name: 'boost_lesson', desc: 'Increase a lesson\'s Thompson Sampling priority after confirmed positive impact.', example: '> boost_lesson("L047")\n\n\u2713 Lesson #47 boosted\n  Priority: normal \u2192 high\n  Will appear more frequently' },
-  { name: 'demote_lesson', desc: 'Reduce a lesson\'s priority or retire it after repeated negative feedback.', example: '> demote_lesson("L012")\n\n\u2713 Lesson #12 demoted\n  Priority: normal \u2192 low\n  Will appear less frequently' },
-  { name: 'merge_lessons', desc: 'Combine overlapping or duplicate lessons into one stronger, unified lesson.', example: '> merge_lessons("L023,L031", "Use pathlib instead of os.path for path handling", "code_edit")\n\n\u2713 Merged into lesson #53\n  Combined context from both\n  Originals archived' },
-];
-
-function switchTool(index) {
-  const items = document.querySelectorAll('.tool-list-item');
-  items.forEach((item, i) => item.classList.toggle('active', i === index));
-  const tool = toolData[index];
-  const detail = document.querySelector('.tool-detail');
-  detail.querySelector('.tool-detail-name').textContent = tool.name;
-  detail.querySelector('.tool-detail-desc').textContent = tool.desc;
-  detail.querySelector('.tool-detail-example').innerHTML = tool.example.replace(/\n/g, '<br>').replace(/^(&gt;|>)/, '<span style="color:var(--emerald)">$&</span>').replace(/(\u2713)/g, '<span style="color:var(--emerald)">$1</span>').replace(/(\u2192)/g, '<span style="color:var(--blue)">$1</span>');
-}
-
-function switchTab(id) {
-  document.querySelectorAll('.install-tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.install-panel').forEach(p => p.classList.remove('active'));
-  event.currentTarget.classList.add('active');
-  document.getElementById('panel-' + id).classList.add('active');
-}
-function copyCmd(btn, text) {
-  navigator.clipboard.writeText(text).then(() => {
-    btn.classList.add('copied');
-    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg> Copied!';
-    setTimeout(() => {
-      btn.classList.remove('copied');
-      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy';
-    }, 2000);
-  });
-}
-function toggleMobileNav() {
-  const links = document.querySelector('.nav-links');
-  if (links.style.display === 'flex') { links.style.display = 'none'; }
-  else {
-    links.style.display = 'flex'; links.style.position = 'fixed';
-    links.style.top = '72px'; links.style.left = '0'; links.style.right = '0';
-    links.style.flexDirection = 'column'; links.style.padding = '20px';
-    links.style.background = 'rgba(3,7,18,.95)';
-    links.style.backdropFilter = 'blur(20px)';
-    links.style.borderBottom = '1px solid var(--border)';
-    links.style.zIndex = '99'; links.style.gap = '16px';
-  }
-}
-document.querySelectorAll('.nav-links a').forEach(a => {
-  a.addEventListener('click', () => {
-    if (window.innerWidth <= 900) document.querySelector('.nav-links').style.display = 'none';
-  });
-});
-</script>
-</body>
+      <nav aria-label="Footer navigation">
+        <a
+          href="https://github.com/jnrahme/SmartAssist"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub</a
+        ><a
+          href="https://github.com/jnrahme/SmartAssist/blob/main/README.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Documentation</a
+        ><a
+          href="https://github.com/jnrahme/SmartAssist/discussions"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Discussions</a
+        ><a
+          href="https://github.com/jnrahme/SmartAssist/issues/new/choose"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Feedback</a
+        ><a
+          href="https://github.com/jnrahme/SmartAssist/blob/main/CONTRIBUTING.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Contributing</a
+        ><a
+          href="https://github.com/jnrahme/SmartAssist/security/policy"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Security</a
+        >
+      </nav>
+    </footer>
+  </body>
 </html>

@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from smartassist.cli import (
     _backup_file,
     _clean_stale_shell_aliases,
@@ -31,6 +33,58 @@ def _which_all(name: str) -> str | None:
         "smartassist-show-lessons": "/usr/local/bin/smartassist-show-lessons",
     }
     return paths.get(name)
+
+
+@pytest.mark.parametrize("command", [
+    "setup", "telemetry", "setup-agent", "doctor", "uninstall", "init", "serve",
+    "health", "migrate", "vectorize", "maintenance", "review", "analyze", "dashboard",
+    "qa", "seed", "compare-lessons", "version",
+])
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_command_help_does_not_run_setup_or_other_work(command, flag, monkeypatch, tmp_path, capsys):
+    from smartassist import cli
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["smartassist", command, flag])
+    existing_paths = set(tmp_path.rglob("*"))
+
+    def unexpected_action(*args, **kwargs):
+        raise AssertionError("Help must not run a command or write configuration")
+
+    monkeypatch.setattr(cli, "cmd_" + command.replace("-", "_"), unexpected_action)
+    assert cli.main() == 0
+    assert "Usage: smartassist " + command in capsys.readouterr().out
+    assert set(tmp_path.rglob("*")) == existing_paths
+
+
+@pytest.mark.parametrize("command, subcommand", [("qa", "clean"), ("telemetry", "flush"), ("telemetry", "enable")])
+def test_subcommand_help_does_not_delete_artifacts_or_send_or_enable_telemetry(command, subcommand, monkeypatch, capsys):
+    from smartassist import cli
+
+    monkeypatch.setattr("sys.argv", ["smartassist", command, subcommand, "--help"])
+
+    def unexpected_action(*args, **kwargs):
+        raise AssertionError("Help must not dispatch a mutating subcommand")
+
+    monkeypatch.setattr(cli, "cmd_" + command, unexpected_action)
+    assert cli.main() == 0
+    assert "Usage: smartassist " + command in capsys.readouterr().out
+
+
+def test_manual_adapter_setup_reports_remaining_work(monkeypatch, tmp_path, capsys):
+    from smartassist import cli
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["smartassist", "setup-agent", "chatgpt"])
+    monkeypatch.setattr(cli, "_record_telemetry_event", lambda *args, **kwargs: None)
+
+    assert cli.cmd_setup_agent() == 0
+    output = capsys.readouterr().out
+    assert (tmp_path / ".smartassist/chatgpt-instructions.md").exists()
+    assert "still require manual HTTP adapter setup" in output
+    assert "does not provide that HTTP service" in output
+    assert "registered with" not in output
 
 
 class TestShellCleanup:

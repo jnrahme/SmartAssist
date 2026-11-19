@@ -8,11 +8,12 @@
 
 <p align="center">
   <strong>AI memory that learns from developer feedback. Best-validated today on Claude Code, with setup surfaces for other coding agents.</strong><br>
-  <em>Per-lesson reinforcement learning, dual-memory injection, and hybrid search — one knowledge base, any agent.</em>
+  <em>Keep useful project rules and the corrections behind them, then bring the right context into a later task.</em>
 </p>
 
 <p align="center">
   <a href="https://smartassist-memory.com">Website</a> ·
+  <a href="https://smartassist-memory.com/architecture.html">How memory works</a> ·
   <a href="smartassist-overview.html">Architecture Overview</a> ·
   <a href="https://github.com/jnrahme/SmartAssist/discussions">Discussions</a> ·
   <a href="https://github.com/jnrahme/SmartAssist/issues/new/choose">Feedback</a> ·
@@ -30,6 +31,27 @@ smartassist setup
 ```
 
 This is the supported install path today.
+
+Run `smartassist setup` **inside the project** you want to teach. It configures
+Claude Code for that project. For Codex, use `smartassist setup-agent codex`
+after installing the package.
+
+### Your first useful lesson
+
+1. Open your coding agent in the configured project and work on a real task.
+2. When something needs correcting, give a specific project preference. For
+   example: `:( Use the existing theme tokens instead of hardcoded colors in this project.`
+3. Ask your agent to search memory for that convention on a later task. Open
+   `smartassist dashboard` to inspect the stored rules and recorded activity.
+
+Claude Code can capture feedback through its hooks. Other agents use their
+instructions and the `apply_feedback_protocol` tool. SmartAssist supplies context;
+it does not retrain the AI model. Each project keeps its own local memory.
+
+If setup is unclear, `smartassist --help` shows the first steps and
+`smartassist doctor` checks Claude Code setup in the current project. The
+[visual architecture guide](https://smartassist-memory.com/architecture.html)
+walks through an example without requiring knowledge of retrieval or machine learning.
 
 Local checkout for development:
 

@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How SmartAssist works — From feedback to useful context</title>
+    <meta
+      name="description"
+      content="Follow one correction through SmartAssist: project rules, past corrections, relevant retrieval, and context for the next task. An interactive guide to the architecture."
+    />
+    <meta name="theme-color" content="#f9fbff" />
+    <link
+      rel="canonical"
+      href="https://smartassist-memory.com/architecture.html"
+    />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="architecture.css" />
+    <script src="architecture.js" defer></script>
+  </head>
+  <body class="arch-page">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="nav-shell shell">
+        <a class="brand" href="index.html" aria-label="SmartAssist home">
+          <svg
+            class="brand-mark"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M6 10h14a6 6 0 0 1 0 12H6V10Z" />
+            <path d="M26 22H12a6 6 0 0 1 0-12h14v12Z" />
+            <path d="M10 5v22M22 5v22" />
+          </svg>
+          <span>SmartAssist</span>
+        </a>
+        <button
+          class="menu-toggle arch-menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="arch-nav"
+          hidden
+        >
+          <span>Menu</span
+          ><svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 6h14M3 14h14" />
+          </svg>
+        </button>
+        <nav class="main-nav" id="arch-nav" aria-label="Main navigation">
+          <a href="index.html">Home</a>
+          <a href="#walkthrough" aria-current="page">Architecture</a>
+          <a href="#under-the-hood">Under the hood</a>
+          <a href="index.html#install" class="button button-small"
+            >Get started</a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="arch-intro shell" aria-labelledby="arch-title">
+        <div>
+          <p class="arch-breadcrumb">
+            <a href="index.html">SmartAssist</a
+            ><span aria-hidden="true">/</span> How it works
+          </p>
+          <h1 id="arch-title">How a correction becomes useful context.</h1>
+        </div>
+        <div class="arch-intro-copy">
+          <p>
+            You explain how your project works. SmartAssist keeps the useful
+            lesson and the correction behind it, then finds relevant context for
+            a later task.
+          </p>
+          <a href="#walkthrough" class="text-link"
+            >Follow one correction <span aria-hidden="true">+</span></a
+          >
+        </div>
+      </section>
+
+      <section
+        class="arch-walkthrough shell"
+        id="walkthrough"
+        aria-labelledby="walkthrough-title"
+      >
+        <div class="arch-section-heading">
+          <div>
+            <p class="arch-context">The learning loop, made visible</p>
+            <h2 id="walkthrough-title">
+              A little context.<br />Carried forward.
+            </h2>
+          </div>
+          <p>
+            Explore the steps, then separate the layers to see what each kind of
+            memory contributes.
+          </p>
+        </div>
+        <div class="arch-workbench">
+          <div class="arch-stage">
+            <div class="arch-stage-heading">
+              <span class="arch-stage-brand" aria-hidden="true">S</span
+              ><span>Your project memory</span>
+            </div>
+            <div class="arch-feedback">
+              <span>You</span>
+              <p>“Please use our theme tokens instead of hardcoded colors.”</p>
+            </div>
+            <div class="arch-scene" aria-hidden="true">
+              <div class="arch-deck" data-phase="0" data-expanded="false">
+                <div class="arch-layer arch-layer-history">
+                  <span class="arch-layer-type">Past correction</span
+                  ><strong>Keep the reason.</strong>
+                  <p>
+                    A previous UI change used hardcoded colors and needed
+                    correcting.
+                  </p>
+                </div>
+                <div class="arch-layer arch-layer-rule">
+                  <span class="arch-layer-type">Project rule</span
+                  ><strong>Use theme tokens.</strong>
+                  <p>Choose semantic color tokens from this project’s theme.</p>
+                </div>
+                <div class="arch-layer arch-layer-working">
+                  <span class="arch-layer-type">Context for this task</span
+                  ><strong>The rule and its history.</strong>
+                  <p>Relevant guidance for building the settings screen.</p>
+                </div>
+              </div>
+            </div>
+            <div class="arch-stage-controls">
+              <button
+                type="button"
+                class="arch-layer-toggle"
+                aria-pressed="false"
+                hidden
+              >
+                Separate the memory layers
+              </button>
+              <p>
+                Illustrative example. This page reads and stores no project
+                memory.
+              </p>
+            </div>
+          </div>
+          <div class="arch-walkthrough-copy">
+            <div
+              class="arch-tabs"
+              role="tablist"
+              aria-label="Learning loop steps"
+              hidden
+            >
+              <button
+                type="button"
+                role="tab"
+                id="arch-tab-feedback"
+                aria-controls="arch-step-feedback"
+                aria-selected="true"
+                data-step="0"
+              >
+                1<span>Feedback</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="arch-tab-remember"
+                aria-controls="arch-step-remember"
+                aria-selected="false"
+                tabindex="-1"
+                data-step="1"
+              >
+                2<span>Remember</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="arch-tab-retrieve"
+                aria-controls="arch-step-retrieve"
+                aria-selected="false"
+                tabindex="-1"
+                data-step="2"
+              >
+                3<span>Retrieve</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="arch-tab-use"
+                aria-controls="arch-step-use"
+                aria-selected="false"
+                tabindex="-1"
+                data-step="3"
+              >
+                4<span>Use</span>
+              </button>
+            </div>
+            <div class="arch-step" id="arch-step-feedback">
+              <p class="arch-step-count">Step 1 of 4</p>
+              <h3>Start with a useful correction.</h3>
+              <p>
+                You give feedback in the conversation. The shared feedback
+                workflow checks for a reusable project lesson and looks for
+                existing guidance that overlaps.
+              </p>
+              <blockquote>
+                “Please use our theme tokens instead of hardcoded colors.”
+              </blockquote>
+              <p class="arch-step-detail">
+                A repeated rule can reinforce an existing lesson. A new lesson
+                can be created when the guidance is distinct.
+              </p>
+            </div>
+            <div class="arch-step" id="arch-step-remember">
+              <p class="arch-step-count">Step 2 of 4</p>
+              <h3>Keep the rule and the history.</h3>
+              <p>
+                The reusable instruction becomes a project rule. Past
+                corrections retain the concrete experience behind the guidance.
+                They remain distinguishable when retrieved.
+              </p>
+              <blockquote>
+                Rule: use theme tokens.<br />History: hardcoded colors needed
+                correcting.
+              </blockquote>
+              <p class="arch-step-detail">
+                This is semantic memory and episodic memory. SQLite is the
+                canonical store for the project’s memory.
+              </p>
+            </div>
+            <div class="arch-step" id="arch-step-retrieve">
+              <p class="arch-step-count">Step 3 of 4</p>
+              <h3>Find what fits the next task.</h3>
+              <p>
+                A later request, such as building a settings screen, gives
+                retrieval a new query. SmartAssist finds matching guidance and
+                uses per-lesson feedback to help rank the candidates.
+              </p>
+              <blockquote>
+                “Build the settings screen for this project.”
+              </blockquote>
+              <p class="arch-step-detail">
+                Keyword-based retrieval works by default. Optional semantic
+                retrieval helps with paraphrased requests.
+              </p>
+            </div>
+            <div class="arch-step" id="arch-step-use">
+              <p class="arch-step-count">Step 4 of 4</p>
+              <h3>Bring relevant context into the work.</h3>
+              <p>
+                The task gets a small mix of relevant rules and past
+                corrections. That prompt-time mix is working memory. Later
+                feedback can influence future lesson ranking.
+              </p>
+              <blockquote>
+                For this settings screen: use the theme’s color tokens, with the
+                earlier correction as context.
+              </blockquote>
+              <p class="arch-step-detail">
+                Claude Code hooks inject context automatically. Other agents
+                retrieve through their instructions and MCP tools.
+              </p>
+            </div>
+            <div class="arch-step-actions" hidden>
+              <button type="button" class="button arch-next">Next step</button
+              ><span class="arch-progress" aria-hidden="true">1 / 4</span>
+            </div>
+            <p
+              class="arch-screen-reader"
+              id="arch-status"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            ></p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="arch-memory section shell"
+        aria-labelledby="arch-memory-title"
+      >
+        <div class="arch-section-heading">
+          <div>
+            <p class="arch-context">Three names, three jobs</p>
+            <h2 id="arch-memory-title">
+              What it remembers.<br />What it brings along.
+            </h2>
+          </div>
+          <p>
+            Two stored memory types contribute to one task’s context. Each has a
+            different purpose.
+          </p>
+        </div>
+        <div class="arch-memory-types">
+          <article>
+            <span class="arch-memory-symbol" aria-hidden="true">≡</span>
+            <h3>Semantic memory</h3>
+            <p class="arch-memory-subtitle">The project’s durable guidance.</p>
+            <p>
+              Rules and lessons that can help again, such as the preferred test
+              style or a design-system convention.
+            </p>
+            <blockquote>Use semantic color tokens from the theme.</blockquote>
+          </article>
+          <article>
+            <span class="arch-memory-symbol" aria-hidden="true">↶</span>
+            <h3>Episodic memory</h3>
+            <p class="arch-memory-subtitle">The experience behind the rule.</p>
+            <p>
+              Concrete feedback events, corrections, and failures that give the
+              guidance project-specific context.
+            </p>
+            <blockquote>
+              A previous component used hardcoded colors and needed a
+              correction.
+            </blockquote>
+          </article>
+          <article>
+            <span class="arch-memory-symbol" aria-hidden="true">⊕</span>
+            <h3>Working memory</h3>
+            <p class="arch-memory-subtitle">A relevant mix for the task.</p>
+            <p>
+              A small prompt-time assembly of useful rules and past corrections.
+              It changes with the current request.
+            </p>
+            <blockquote>
+              Theme guidance and its history, ready for the settings-screen
+              task.
+            </blockquote>
+          </article>
+        </div>
+      </section>
+
+      <section
+        class="arch-learning section"
+        aria-labelledby="arch-learning-title"
+      >
+        <div class="shell">
+          <div class="arch-section-heading">
+            <div>
+              <p class="arch-context">Two separate learning loops</p>
+              <h2 id="arch-learning-title">
+                Learning what helps.<br />Seeing where to improve.
+              </h2>
+            </div>
+            <p>
+              SmartAssist uses Thompson sampling in two places. One ranks
+              individual lessons; the other tracks reliability across areas of
+              work.
+            </p>
+          </div>
+          <div class="arch-loops">
+            <article>
+              <div class="arch-loop-diagram" aria-hidden="true">
+                <span>Find candidates</span><i>↓</i><span>Rank lessons</span
+                ><i>↓</i><span>Use context</span><i>↓</i
+                ><span>Attribute feedback</span>
+                <div class="arch-loop-return"></div>
+              </div>
+              <div>
+                <h3>Per-lesson ranking</h3>
+                <p>Which specific guidance should show up first?</p>
+                <p>
+                  SmartAssist records which lessons were injected. Later
+                  feedback provides evidence for their future ranking, while
+                  allowing exploration of newer lessons.
+                </p>
+              </div>
+            </article>
+            <article>
+              <div class="arch-category-diagram" aria-hidden="true">
+                <span>Testing</span><span>Git</span><span>Code changes</span>
+                <div>Category reliability</div>
+              </div>
+              <div>
+                <h3>Category reliability</h3>
+                <p>Which areas of work need more attention?</p>
+                <p>
+                  A separate loop tracks categories such as testing, Git, and
+                  code changes. It powers reliability views, weak-category
+                  guidance, and boundary packs.
+                </p>
+              </div>
+            </article>
+          </div>
+          <p class="arch-learning-note">
+            Feedback updates the memory system’s evidence and ranking. It does
+            not retrain the underlying AI model.
+          </p>
+        </div>
+      </section>
+
+      <section
+        class="arch-technical section shell"
+        id="under-the-hood"
+        aria-labelledby="arch-technical-title"
+      >
+        <div class="arch-section-heading">
+          <div>
+            <p class="arch-context">Under the hood</p>
+            <h2 id="arch-technical-title">
+              Local memory.<br />Clear responsibilities.
+            </h2>
+          </div>
+          <p>
+            The memory model, ranking, storage, and delivery work together,
+            while keeping their different jobs intact.
+          </p>
+        </div>
+        <div class="arch-technical-grid">
+          <article>
+            <h3>SQLite holds the canonical memory.</h3>
+            <p>
+              Each project keeps its data in
+              <code>.claude/smartassist/data/</code>. The SQLite database holds
+              lessons, feedback events, scores, and the canonical search
+              projection.
+            </p>
+            <p class="arch-technical-note">
+              The optional LanceDB vector cache is derived data. It is not a
+              second source of truth.
+            </p>
+          </article>
+          <article>
+            <h3>Retrieval starts with the words.</h3>
+            <p>
+              Lexical retrieval is the default. Opt-in semantic retrieval adds a
+              local embedding service using
+              <code>BAAI/bge-small-en-v1.5</code> and combines semantic
+              similarity with lexical matching.
+            </p>
+            <p class="arch-technical-note">
+              If the semantic service is unavailable, retrieval falls back to
+              the lexical path.
+            </p>
+          </article>
+          <article>
+            <h3>Claude Code gets automatic delivery.</h3>
+            <p>
+              Five lifecycle hooks cover session start, prompt submission, tool
+              use, and session end. Prompt hooks inject context;
+              <code>rag_search</code> also lets the agent retrieve it on demand.
+            </p>
+            <p class="arch-technical-note">
+              The hook and MCP retrieval paths preserve project rules, past
+              corrections, and per-lesson ranking.
+            </p>
+          </article>
+          <article>
+            <h3>Other agents use their native surfaces.</h3>
+            <p>
+              Codex uses MCP tools and global agent instructions, with setup and
+              targeted validation in this repository. Gemini, ChatGPT, Amp, and
+              OpenCode have adapters for the shared feedback workflow.
+            </p>
+            <p class="arch-technical-note">
+              Claude Code has the deepest validation. The other adapters still
+              need broader runtime validation.
+            </p>
+          </article>
+        </div>
+        <details class="arch-source-details">
+          <summary>Go deeper in the source documentation</summary>
+          <div>
+            <p>
+              Read the canonical documentation for implementation details,
+              supported setup, and the architecture’s protected invariants.
+            </p>
+            <a
+              href="https://github.com/jnrahme/SmartAssist#architecture"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Architecture in the README</a
+            ><a
+              href="https://github.com/jnrahme/SmartAssist/blob/main/MEMORY.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Memory model and learning-loop invariants</a
+            ><a
+              href="https://github.com/jnrahme/SmartAssist/blob/main/docs/adr/0002-semantic-retrieval-service.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Optional semantic retrieval</a
+            ><a
+              href="https://github.com/jnrahme/SmartAssist/blob/main/docs/adr/0003-single-retrieval-path.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Canonical storage and the vector cache</a
+            >
+          </div>
+        </details>
+      </section>
+
+      <section class="arch-closing">
+        <div class="shell">
+          <div>
+            <h2>Bring your project’s<br />context to the next task.</h2>
+            <p>
+              Start with a real correction. Keep the guidance useful as the
+              project changes.
+            </p>
+          </div>
+          <a class="button button-light" href="index.html#install"
+            >Set up SmartAssist</a
+          >
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer shell">
+      <div>
+        <a class="brand" href="index.html">SmartAssist</a>
+        <p>Built by Joey Rahme. Source available under BUSL-1.1.</p>
+      </div>
+      <nav aria-label="Footer navigation">
+        <a href="index.html">Home</a><a href="index.html#install">Setup guide</a
+        ><a
+          href="https://github.com/jnrahme/SmartAssist"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub</a
+        ><a
+          href="https://github.com/jnrahme/SmartAssist/discussions"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Discussions</a
+        >
+      </nav>
+    </footer>
+  </body>
+</html>

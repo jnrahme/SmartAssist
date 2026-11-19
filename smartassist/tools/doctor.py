@@ -230,11 +230,25 @@ def collect_doctor_report() -> dict:
 
 def report_to_text(report: dict) -> str:
     """Render the doctor report as human-readable text."""
-    lines = ["SMARTASSIST DOCTOR", ""]
+    lines = [
+        "SMARTASSIST DOCTOR",
+        "Checks Claude Code setup for this project.",
+        f"Project: {report['cwd']}",
+        "",
+    ]
     markers = {"ok": "[OK]", "warn": "[!!]", "fail": "[FAIL]"}
+    labels = {
+        "CLI": "SmartAssist command",
+        "Claude config dir": "Claude Code settings",
+        "MCP registration": "Agent connection settings",
+        "Hooks": "Automatic memory hooks",
+        "Hook commands": "Hook commands",
+        "Project data": "Project memory",
+    }
 
     for check in report["checks"]:
-        lines.append(f"{markers[check['status']]} {check['name']}: {check['detail']}")
+        name = labels.get(check["name"], check["name"])
+        lines.append(f"{markers[check['status']]} {name}: {check['detail']}")
 
     lines.append("")
     if report["overall_status"] == "ready":
@@ -243,5 +257,23 @@ def report_to_text(report: dict) -> str:
         lines.append("Status: ready with warnings")
     else:
         lines.append("Status: needs attention")
+
+    needs_attention = {
+        check["name"] for check in report["checks"] if check["status"] != "ok"
+    }
+    lines.append("\nNext steps:")
+    if "Claude config dir" in needs_attention:
+        lines.append("  Install and open Claude Code, then run smartassist setup in this project.")
+    if "CLI" in needs_attention or "Hook commands" in needs_attention:
+        lines.append("  If SmartAssist is installed with pipx, run pipx ensurepath and reopen your terminal.")
+    if needs_attention:
+        if "Claude config dir" not in needs_attention:
+            lines.append("  Run smartassist setup in this project to refresh its Claude Code configuration.")
+        lines.append("  Run smartassist doctor again after fixing the checks above.")
+    else:
+        lines.append("  Start a new Claude Code session here and approve SmartAssist if asked.")
+        lines.append('  Ask: "What project conventions does SmartAssist remember?"')
+    lines.append("\nThese checks inspect saved configuration, not a live agent connection.")
+    lines.append("For other agents, use smartassist setup-agent --help.")
 
     return "\n".join(lines) + "\n"

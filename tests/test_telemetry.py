@@ -1,4 +1,5 @@
 import json
+from html.parser import HTMLParser
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -19,7 +20,7 @@ from smartassist.telemetry import (
     record_lifecycle_event,
     register_project,
 )
-from smartassist.tools.generate_telemetry_dashboard import generate_dashboard
+from smartassist.tools.generate_telemetry_dashboard import generate_dashboard, generate_html
 
 
 def _write_usage_events(storage_path: Path, events: list[dict]) -> None:
@@ -32,6 +33,53 @@ def _make_storage(tmp_path: Path, name: str) -> Path:
     storage = tmp_path / name / ".claude" / "smartassist" / "data"
     initialize_store(storage)
     return storage
+
+
+def test_empty_aggregate_report_offers_real_next_steps_and_valid_empty_table_rows(tmp_path):
+    class TableParser(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.in_body = False
+            self.invalid_table_elements = []
+            self.empty_rows = 0
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "tbody":
+                self.in_body = True
+            elif self.in_body and tag not in {"tr", "td", "strong"}:
+                self.invalid_table_elements.append(tag)
+            if self.in_body and tag == "td" and dict(attrs).get("colspan") == "2":
+                self.empty_rows += 1
+
+        def handle_endtag(self, tag):
+            if tag == "tbody":
+                self.in_body = False
+
+    output = generate_dashboard(tmp_path / "empty.db", output_path=tmp_path / "empty.html")
+    markup = output.read_text()
+    parser = TableParser()
+    parser.feed(markup)
+
+    assert parser.invalid_table_elements == []
+    assert parser.empty_rows == 3
+    assert "No telemetry has been imported" in markup
+    assert "Not measured" in markup
+    assert "0.0%" not in markup
+    assert "smartassist telemetry export --output telemetry-bundle.json" in markup
+    assert "smartassist telemetry ingest --input telemetry-bundle.json --db" in markup
+
+
+def test_aggregate_report_distinguishes_measured_zero_setup_from_missing_denominator(tmp_path):
+    summary = get_aggregate_summary(tmp_path / "measured.db")
+    summary["installs_total"] = 1
+    summary["raw_events"] = 3
+    summary["funnel"]["install_started"] = 3
+
+    markup = generate_html(summary)
+
+    assert 'Setup conversion</div><div class="value text-value">0.0%' in markup
+    assert 'Ready checks</div><div class="value text-value">Not measured' in markup
+    assert "No telemetry has been imported" not in markup
 
 
 def test_enable_status_and_register_project(monkeypatch, tmp_path):

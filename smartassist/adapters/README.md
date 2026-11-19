@@ -35,12 +35,14 @@ This registers MCP, writes SmartAssist guidance into `~/.codex/AGENTS.md`, and e
 ### Gemini
 Import `gemini/function-declarations.json` as tool definitions.
 Paste the generated `.smartassist/gemini-system-instructions.md` into your Gemini system instructions.
-Point the HTTP endpoints at your local SmartAssist server.
+Connect the function declarations to an HTTP service you host separately.
+SmartAssist's `smartassist serve` command uses stdio for local MCP clients; it does not provide an HTTP server.
 
 ### ChatGPT
 Import `chatgpt/openapi.yaml` as a Custom Action in your GPT.
 Paste the generated `.smartassist/chatgpt-instructions.md` into your GPT instructions.
-Start the server locally: `smartassist serve`
+Provide an HTTPS service reachable by your GPT and replace the example server URL in the spec.
+SmartAssist does not include this HTTP service. `smartassist serve` starts a stdio MCP server for local clients.
 
 ### Amp
 Run `smartassist setup-agent amp` to install a SmartAssist skill into `.agents/skills/smartassist-memory/SKILL.md`.

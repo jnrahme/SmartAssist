@@ -3,7 +3,7 @@
 import json
 import stat
 
-from smartassist.tools.doctor import collect_doctor_report
+from smartassist.tools.doctor import collect_doctor_report, report_to_text
 
 
 def _hook_settings():
@@ -211,3 +211,37 @@ def test_absolute_hook_paths_count_as_registered():
     assert _is_hook_command("/venv/bin/smartassist-prompt-inject", "smartassist-prompt-inject")
     assert _is_hook_command("smartassist-prompt-inject", "smartassist-prompt-inject")
     assert not _is_hook_command("/venv/bin/other-prompt-inject", "smartassist-prompt-inject")
+
+
+def test_text_report_explains_claude_scope_and_repair_without_changing_json():
+    report = {
+        "overall_status": "fail",
+        "cwd": "/example/project",
+        "home": "/example/home",
+        "checks": [{"name": "Hooks", "status": "fail", "detail": "Missing hook registrations"}],
+    }
+    original = json.dumps(report, sort_keys=True)
+
+    text = report_to_text(report)
+
+    assert "Claude Code setup for this project" in text
+    assert "/example/project" in text
+    assert "smartassist setup in this project" in text
+    assert "smartassist doctor again" in text
+    assert "not a live agent connection" in text
+    assert json.dumps(report, sort_keys=True) == original
+
+
+def test_ready_text_report_requires_new_session_for_live_connection():
+    report = {
+        "overall_status": "ready",
+        "cwd": "/example/project",
+        "home": "/example/home",
+        "checks": [{"name": "MCP registration", "status": "ok", "detail": ".mcp.json"}],
+    }
+
+    text = report_to_text(report)
+
+    assert "Status: ready" in text
+    assert "Start a new Claude Code session" in text
+    assert "Run smartassist setup" not in text

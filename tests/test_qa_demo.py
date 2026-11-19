@@ -1,11 +1,57 @@
 """Tests for SmartAssist QA demo generation."""
 
 from pathlib import Path
+from html.parser import HTMLParser
 from unittest.mock import patch
 
 from smartassist.cli import main as cli_main
-from smartassist.qa.demo import render_demo_site
+from smartassist.qa.demo import render_demo_site, _render_search_playground
 from smartassist.qa.runner import run_scenarios
+
+
+def test_search_replay_explains_recorded_scope_and_associates_accessible_input_help():
+    class ControlParser(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids = set()
+            self.input_attrs = {}
+            self.label_for = None
+            self.button_attrs = {}
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if "id" in attrs:
+                self.ids.add(attrs["id"])
+            if tag == "input":
+                self.input_attrs = attrs
+            if tag == "label":
+                self.label_for = attrs.get("for")
+            if tag == "button":
+                self.button_attrs = attrs
+
+    markup = _render_search_playground({
+        "samples": [{"id": "sample", "label": "Sample", "focus": "Compare paths", "query": "query", "traces": []}],
+        "corpus": [],
+    })
+    parser = ControlParser()
+    parser.feed(markup)
+
+    assert parser.label_for == parser.input_attrs["id"]
+    assert set(parser.input_attrs["aria-describedby"].split()) <= parser.ids
+    assert parser.button_attrs["aria-pressed"] == "false"
+    assert "Recorded sample replay" in markup
+    assert 'role="status" aria-live="polite"' in markup
+    assert 'button.setAttribute("aria-pressed", String(selected))' in markup
+
+
+def test_search_replay_keeps_untrusted_sample_text_inside_json_and_escaped_markup():
+    markup = _render_search_playground({
+        "samples": [{"id": "sample", "label": "</script><img src=x onerror=alert(1)>", "query": "query"}],
+    })
+
+    assert "</script><img src=x" not in markup
+    assert "&lt;/script&gt;&lt;img src=x" in markup
+    assert "<\\/script><img src=x" in markup
 
 
 def test_render_demo_site_from_real_run(tmp_path):

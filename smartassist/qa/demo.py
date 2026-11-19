@@ -8,6 +8,8 @@ import os
 import webbrowser
 from pathlib import Path
 
+from smartassist.ui import REPORT_NAV, REPORT_STYLES
+
 
 def _rel_link(destination: Path, target: Path) -> str:
     return html.escape(os.path.relpath(target, destination.parent))
@@ -43,7 +45,7 @@ def _render_search_playground(playground: dict[str, object] | None) -> str:
 
     sample_buttons = "".join(
         f"""
-        <button type="button" class="sample-button" data-playground-sample="{html.escape(str(sample.get('id', '')))}">
+        <button type="button" class="sample-button" aria-pressed="false" data-playground-sample="{html.escape(str(sample.get('id', '')))}">
           <strong>{html.escape(str(sample.get('label', 'Sample')))}</strong>
           <span>{html.escape(str(sample.get('focus', '')))}</span>
         </button>
@@ -91,7 +93,9 @@ def _render_search_playground(playground: dict[str, object] | None) -> str:
 
   function updateButtonState() {
     buttons.forEach((button) => {
-      button.classList.toggle("active", button.dataset.playgroundSample === selectedSampleId);
+      const selected = button.dataset.playgroundSample === selectedSampleId;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
     });
   }
 
@@ -220,6 +224,7 @@ def _render_search_playground(playground: dict[str, object] | None) -> str:
             <div>
               <h2>{html.escape(str(playground.get('title', 'Search Playground')))}</h2>
               <p class="scenario-description">{html.escape(str(playground.get('description', '')))}</p>
+              <p class="report-detail" id="search-playground-scope">Recorded sample replay. This preview reads saved QA results, not your project's live memory. Choose a sample, then type part of its query to compare the two retrieval paths.</p>
             </div>
             <span class="badge pending">Interactive Replay</span>
           </div>
@@ -237,8 +242,8 @@ def _render_search_playground(playground: dict[str, object] | None) -> str:
             <div class="playground-main">
               <div class="playground-box">
                 <label class="label" for="search-playground-input">Type a sample query prefix</label>
-                <input id="search-playground-input" class="playground-input" type="text" placeholder="semantic ocean tokens for dashboard button styles">
-                <p class="meta" id="search-playground-status">{html.escape(str(playground.get('instructions', '')))}</p>
+                <input id="search-playground-input" class="playground-input" type="text" aria-describedby="search-playground-scope search-playground-status" autocomplete="off" placeholder="semantic ocean tokens for dashboard button styles">
+                <p class="meta" id="search-playground-status" role="status" aria-live="polite">{html.escape(str(playground.get('instructions', '')))}</p>
                 <p class="meta">Active sample: <strong id="search-playground-active"></strong></p>
               </div>
               <div class="columns playground-columns">
@@ -248,6 +253,7 @@ def _render_search_playground(playground: dict[str, object] | None) -> str:
                     <span class="badge pending" id="search-playground-hook-summary">No matches yet</span>
                   </div>
                   <div id="search-playground-hook"></div>
+                  <p class="report-detail">Context the Claude Code prompt hook recorded for this sample.</p>
                 </section>
                 <section class="playground-panel">
                   <div class="scenario-header">
@@ -255,6 +261,7 @@ def _render_search_playground(playground: dict[str, object] | None) -> str:
                     <span class="badge pending" id="search-playground-mcp-summary">No matches yet</span>
                   </div>
                   <div id="search-playground-mcp"></div>
+                  <p class="report-detail">Results the MCP search tool recorded for this sample.</p>
                 </section>
               </div>
             </div>
@@ -346,7 +353,7 @@ def render_demo_site(
                 artifact_links.append(
                     f"<a href=\"{_rel_link(destination, target)}\">{html.escape(file_name)}</a>"
                 )
-        artifact_html = " · ".join(artifact_links) if artifact_links else "<span class=\"muted\">No artifacts yet.</span>"
+        artifact_html = "".join(artifact_links) if artifact_links else "<span class=\"muted\">No artifacts yet.</span>"
 
         scenario_sections.append(
             f"""
@@ -395,27 +402,24 @@ def render_demo_site(
   <title>SmartAssist QA Demo</title>
   <style>
     :root {{
-      --bg: #0b1220;
-      --panel: rgba(14, 23, 39, 0.86);
-      --panel-strong: rgba(16, 28, 48, 0.96);
-      --text: #e5eefb;
-      --muted: #8ba0bf;
-      --border: rgba(132, 153, 190, 0.24);
-      --pass: #22c55e;
-      --fail: #ef4444;
-      --pending: #f59e0b;
-      --accent: #38bdf8;
-      --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      --bg: #f9fbff;
+      --panel: #ffffff;
+      --panel-strong: #f0f5ff;
+      --text: #16253a;
+      --muted: #57667c;
+      --border: #d5deed;
+      --pass: #16694d;
+      --fail: #ad3041;
+      --pending: #87550b;
+      --accent: #2549ed;
+      --shadow: none;
     }}
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0;
       color: var(--text);
       font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background:
-        radial-gradient(circle at top left, rgba(56, 189, 248, 0.16), transparent 28%),
-        radial-gradient(circle at top right, rgba(34, 197, 94, 0.12), transparent 24%),
-        linear-gradient(180deg, #08111d 0%, #0b1220 100%);
+      background: var(--bg);
       min-height: 100vh;
     }}
     main {{
@@ -428,7 +432,6 @@ def render_demo_site(
       border: 1px solid var(--border);
       border-radius: 18px;
       box-shadow: var(--shadow);
-      backdrop-filter: blur(12px);
     }}
     .hero {{
       padding: 28px;
@@ -456,8 +459,8 @@ def render_demo_site(
       text-decoration: none;
       padding: 8px 12px;
       border-radius: 999px;
-      border: 1px solid rgba(132, 153, 190, 0.32);
-      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid var(--border);
+      background: var(--panel-strong);
     }}
     .meta, .muted {{
       color: var(--muted);
@@ -471,8 +474,8 @@ def render_demo_site(
     .hero-stats .card {{
       padding: 14px 16px;
       border-radius: 14px;
-      border: 1px solid rgba(132, 153, 190, 0.24);
-      background: rgba(9, 15, 27, 0.44);
+      border: 1px solid var(--border);
+      background: var(--panel-strong);
     }}
     .label {{
       display: block;
@@ -514,19 +517,19 @@ def render_demo_site(
       text-transform: uppercase;
     }}
     .badge.pass {{
-      color: #86efac;
-      background: rgba(34, 197, 94, 0.16);
-      border: 1px solid rgba(34, 197, 94, 0.28);
+      color: var(--pass);
+      background: #edf8f2;
+      border: 1px solid #badccb;
     }}
     .badge.fail {{
-      color: #fca5a5;
-      background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.28);
+      color: var(--fail);
+      background: #fff0f2;
+      border: 1px solid #e8bac2;
     }}
     .badge.pending {{
-      color: #fcd34d;
-      background: rgba(245, 158, 11, 0.16);
-      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: var(--pending);
+      background: #fff5e3;
+      border: 1px solid #e3c99e;
     }}
     .stats-grid {{
       display: grid;
@@ -537,8 +540,8 @@ def render_demo_site(
     .stats-grid > div {{
       padding: 12px 14px;
       border-radius: 12px;
-      background: rgba(10, 17, 28, 0.56);
-      border: 1px solid rgba(132, 153, 190, 0.18);
+      background: var(--panel-strong);
+      border: 1px solid var(--border);
     }}
     .stats-grid strong {{
       display: block;
@@ -551,7 +554,7 @@ def render_demo_site(
       font-size: 14px;
     }}
     .artifact-row a {{
-      color: #7dd3fc;
+      color: var(--accent);
       text-decoration: none;
     }}
     .playground {{
@@ -573,22 +576,22 @@ def render_demo_site(
     .playground-panel {{
       padding: 18px;
       border-radius: 16px;
-      border: 1px solid rgba(132, 153, 190, 0.2);
-      background: rgba(9, 15, 27, 0.48);
+      border: 1px solid var(--border);
+      background: var(--panel);
     }}
     .playground-input {{
       width: 100%;
       margin-top: 10px;
       padding: 13px 14px;
       border-radius: 12px;
-      border: 1px solid rgba(132, 153, 190, 0.32);
-      background: rgba(7, 12, 21, 0.72);
+      border: 1px solid var(--border);
+      background: var(--panel);
       color: var(--text);
       font: inherit;
     }}
     .playground-input:focus {{
-      outline: 2px solid rgba(56, 189, 248, 0.5);
-      border-color: rgba(56, 189, 248, 0.8);
+      outline: 2px solid var(--accent);
+      border-color: var(--accent);
     }}
     .sample-list,
     .corpus-list {{
@@ -604,8 +607,8 @@ def render_demo_site(
       text-align: left;
       color: var(--text);
       border-radius: 14px;
-      border: 1px solid rgba(132, 153, 190, 0.2);
-      background: rgba(12, 21, 35, 0.75);
+      border: 1px solid var(--border);
+      background: var(--panel);
       cursor: pointer;
       transition: border-color 140ms ease, transform 140ms ease, background 140ms ease;
     }}
@@ -619,16 +622,16 @@ def render_demo_site(
     }}
     .sample-button:hover,
     .sample-button.active {{
-      border-color: rgba(56, 189, 248, 0.6);
-      background: rgba(15, 35, 58, 0.82);
+      border-color: var(--accent);
+      background: var(--panel-strong);
       transform: translateY(-1px);
     }}
     .corpus-card,
     .result-card {{
       padding: 12px 14px;
       border-radius: 14px;
-      border: 1px solid rgba(132, 153, 190, 0.18);
-      background: rgba(8, 14, 25, 0.72);
+      border: 1px solid var(--border);
+      background: var(--panel);
     }}
     .result-card p,
     .corpus-card p {{
@@ -650,9 +653,9 @@ def render_demo_site(
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: #7dd3fc;
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.24);
+      color: var(--accent);
+      background: var(--panel-strong);
+      border: 1px solid var(--border);
     }}
     .memory-group + .memory-group {{
       margin-top: 16px;
@@ -668,8 +671,8 @@ def render_demo_site(
       margin: 0;
       padding: 14px;
       border-radius: 12px;
-      border: 1px dashed rgba(132, 153, 190, 0.18);
-      background: rgba(8, 14, 25, 0.4);
+      border: 1px dashed var(--border);
+      background: var(--panel-strong);
     }}
     .result-context {{
       color: var(--muted);
@@ -691,8 +694,8 @@ def render_demo_site(
       margin: 8px 0;
       line-height: 1.45;
     }}
-    li.pass strong {{ color: #86efac; }}
-    li.fail strong {{ color: #fca5a5; }}
+    li.pass strong {{ color: var(--pass); }}
+    li.fail strong {{ color: var(--fail); }}
     @media (max-width: 720px) {{
       .scenario-header {{
         flex-direction: column;
@@ -706,13 +709,32 @@ def render_demo_site(
         grid-template-columns: 1fr;
       }}
     }}
+    {REPORT_STYLES}
+    .scenario-header > div {{ min-width: 0; }}
+    .scenario h2, .meta, .artifact-row {{ overflow-wrap: anywhere; }}
+    .artifact-row {{ display: flex; flex-wrap: wrap; gap: 8px 16px; }}
+    .artifact-row a {{ display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }}
+    .hero-links a {{ display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }}
+    .sample-button:hover, .sample-button.active {{ transform: none; }}
+    .playground-input:focus {{ outline: 3px solid var(--accent); outline-offset: 3px; }}
+    .pill, .memory-group h4 {{ text-transform: none; letter-spacing: normal; }}
+    .hero-stats .card, .stats-grid > div {{ min-width: 0; }}
+    .hero-stats strong, .stats-grid strong {{ overflow-wrap: anywhere; }}
+    @media (max-width: 640px) {{
+      main {{ padding: 20px 0 40px; }}
+      .hero, .scenario, .playground {{ padding: 20px 16px; }}
+      .columns, .playground-columns {{ grid-template-columns: minmax(0, 1fr); }}
+      .hero-stats, .stats-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+      h1 {{ font-size: 28px; line-height: 1.2; }}
+    }}
   </style>
 </head>
 <body>
   <main>
+    {REPORT_NAV}
     <section class="hero">
-      <h1>SmartAssist QA Demo</h1>
-      <p>This page was generated from a real SmartAssist QA run. The same artifact bundle backs local demos, CI enforcement, and the published showcase, so the evidence you show is the same evidence that blocks regressions.</p>
+      <h1>Runtime check report</h1>
+      <p>Inspect a saved SmartAssist QA run: scenario results, checks, and before-and-after memory snapshots. These are real test artifacts from the run below. The Search Playground, when available, replays recorded samples.</p>
       <p class="meta">
         Run ID: {html.escape(str(summary.get('run_id', '?')))} |
         Status: {html.escape(str(summary.get('final_status', '?')))} |
@@ -730,6 +752,11 @@ def render_demo_site(
         <a href="{_rel_link(destination, run_path / 'summary.txt')}">summary.txt</a>
       </div>
       {"<p class='meta' style='margin-top:14px'>Live watch mode is active. This page refreshes automatically while scenarios complete.</p>" if auto_refresh_seconds else ""}
+    </section>
+    <section class="report-guide" aria-labelledby="qa-guide-title">
+      <h2 id="qa-guide-title">Review this run</h2>
+      <p>Start with failed or pending scenarios. Read each assertion, then open the linked snapshots to see what changed. A passing run covers the scenarios listed here; it does not verify every agent or every project.</p>
+      <p>Create a fresh run with <code>smartassist qa run</code>. To inspect your own project memory instead, use <code>smartassist dashboard</code>.</p>
     </section>
     {playground_html}
     {''.join(scenario_sections)}

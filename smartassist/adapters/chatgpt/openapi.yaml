@@ -8,7 +8,7 @@ info:
     the right memory when the connected agent calls the SmartAssist tools.
 servers:
   - url: http://localhost:3333
-    description: Local SmartAssist MCP server (start with smartassist serve)
+    description: Example URL; replace with an HTTPS adapter service you host. smartassist serve is stdio-only and does not provide this HTTP endpoint.
 paths:
   /rag_search:
     post:
