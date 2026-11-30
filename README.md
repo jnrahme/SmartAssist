@@ -70,6 +70,20 @@ Not live yet:
 
 Prerequisites: Python 3.10+
 
+The default install is light (about 60 MB) and searches with SmartAssist's
+lexical ranking plus SQLite FTS5. Optional semantic retrieval needs the
+`semantic` extra (sentence-transformers and LanceDB, about 2 GB with the model):
+`pipx install "smartassist[semantic] @ git+https://github.com/jnrahme/SmartAssist.git"`.
+
+### Keep memory in git (`sync-jsonl`)
+
+If your lessons live in a git-tracked JSONL file (one `{"id", "title" or "lesson",
+"prevention_rule", "category"}` object per line), `smartassist sync-jsonl lessons.jsonl`
+imports them under their own ids, retires ones removed from the file, and writes
+the learned feedback (boosts, ups/downs, Thompson state) to
+`lessons.smartassist-state.json` next to it. Commit both files and a fresh machine
+can rebuild the same memory with one command.
+
 ---
 
 ## Agent Setup Surfaces

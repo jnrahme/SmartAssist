@@ -246,7 +246,8 @@ def stem(word):
 
 
 def tokenize(text):
-    words = re.findall(r"[a-z][a-z0-9_.]+", text.lower())
+    # Keep inner dots (package.json) but drop sentence-ending ones ("granular.").
+    words = [w.rstrip(".") for w in re.findall(r"[a-z][a-z0-9_.]+", text.lower())]
     return [stem(w) for w in words if w not in STOP_WORDS and len(w) > 2]
 
 

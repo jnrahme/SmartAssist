@@ -1753,6 +1753,42 @@ def cmd_tool():
     return 0
 
 
+def cmd_sync_jsonl():
+    """Sync memory with a git-tracked lessons JSONL file.
+
+    Usage: smartassist sync-jsonl <lessons.jsonl> [--state <state.json>]
+    """
+    argv = sys.argv[2:]
+    if not argv or argv[0] in ("-h", "--help"):
+        print("Usage: smartassist sync-jsonl <lessons.jsonl> [--state <state.json>]")
+        print("Imports lessons by id (the file is the source of truth), retires ones removed")
+        print("from it, and round-trips learned feedback through the state file")
+        print("(default: <lessons>.smartassist-state.json next to the JSONL).")
+        return 0 if argv else 1
+    from smartassist.config import get_storage_path
+    from smartassist.jsonl_sync import sync
+
+    jsonl = Path(argv[0])
+    state = None
+    if len(argv) >= 3 and argv[1] == "--state":
+        state = Path(argv[2])
+    if not jsonl.is_file():
+        print(f"No such file: {jsonl}")
+        return 1
+    try:
+        storage = get_storage_path()
+    except RuntimeError as exc:
+        print(exc)
+        return 1
+    result = sync(storage, jsonl, state)
+    print(
+        f"synced {jsonl.name}: {result['added']} added, {result['updated']} updated, "
+        f"{result['unchanged']} unchanged, {result['retired']} retired; "
+        f"{result['state_merged']} feedback records merged; state -> {result['state_path']}"
+    )
+    return 0
+
+
 def _setup_opencode():
     """Register SmartAssist with OpenCode."""
     import json as _json
@@ -1955,6 +1991,7 @@ def main():
         "compare-lessons": cmd_compare_lessons,
         "version": cmd_version,
         "tool": cmd_tool,
+        "sync-jsonl": cmd_sync_jsonl,
     }
 
     if len(sys.argv) >= 2 and sys.argv[1] in ("-V", "--version"):
@@ -1973,6 +2010,7 @@ def main():
             f"  {'setup-agent':<17} Set up claude, codex, gemini, chatgpt, amp, opencode, grok, or all"
         )
         print(f"  {'tool':<17} Call a memory tool from the shell (agents without MCP)")
+        print(f"  {'sync-jsonl':<17} Sync memory with a git-tracked lessons JSONL file")
         print(f"  {'doctor':<17} Check Claude Code setup and show fixes [--json]")
         print(f"  {'init':<17} Prepare memory for the current project")
         print("\nUse and review memory:")

@@ -467,7 +467,8 @@ def _lesson_sort_key(lesson_id: str) -> tuple[int, str]:
 def _tokenize_search(text: str) -> list[str]:
     import re
 
-    words = re.findall(r"[a-z][a-z0-9_.]+", text.lower())
+    # Keep inner dots (package.json) but drop sentence-ending ones.
+    words = [w.rstrip(".") for w in re.findall(r"[a-z][a-z0-9_.]+", text.lower())]
     return [word for word in words if word not in SEARCH_STOP_WORDS and len(word) > 2]
 
 
