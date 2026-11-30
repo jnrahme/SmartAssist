@@ -1,7 +1,7 @@
 """Sync SmartAssist memory with a git-tracked lessons JSONL file.
 
 The JSONL file is the source of truth for lesson content. SmartAssist keeps the
-search index and the learned feedback (boost, ups/downs, Thompson state), and
+search index and the learned feedback (boost, ups/downs, per-lesson Thompson state, category reliability), and
 that learned state round-trips through a small JSON sidecar so a fresh install
 (for example after a machine reset) can be rebuilt from git alone.
 
@@ -22,6 +22,7 @@ from smartassist.store import (
     _canonical_hash,
     _rebuild_search_projection,
     export_lessons,
+    export_reliability,
     export_scores,
     open_store,
 )
@@ -138,7 +139,16 @@ def export_state(storage: Path) -> dict[str, Any]:
             )
             if abs(r["alpha"] - 1.0) > 1e-9 or abs(r["beta"] - 1.0) > 1e-9
         }
-    return {"version": STATE_VERSION, "scores": scores, "thompson": thompson}
+        reliability = {
+            r["category_key"]: {
+                "alpha": r["alpha"], "beta": r["beta"], "last_updated": r["last_updated"],
+                "total_samples": r["total_samples"],
+            }
+            for r in conn.execute(
+                "SELECT category_key, alpha, beta, last_updated, total_samples FROM category_reliability ORDER BY category_key"
+            )
+        }
+    return {"version": STATE_VERSION, "scores": scores, "thompson": thompson, "reliability": reliability}
 
 
 def merge_state(storage: Path, state: dict[str, Any]) -> int:
@@ -174,8 +184,23 @@ def merge_state(storage: Path, state: dict[str, Any]) -> int:
                  float(t.get("last_updated", time.time())), int(t.get("injection_count", 0))),
             )
             merged += 1
+        for cat, c in (state.get("reliability") or {}).items():
+            row = conn.execute(
+                "SELECT total_samples FROM category_reliability WHERE category_key = ?", (cat,)
+            ).fetchone()
+            if row is not None and row["total_samples"] >= c.get("total_samples", 0):
+                continue
+            conn.execute(
+                "INSERT INTO category_reliability(category_key, alpha, beta, last_updated, total_samples)"
+                " VALUES (?, ?, ?, ?, ?) ON CONFLICT(category_key) DO UPDATE SET alpha = excluded.alpha,"
+                " beta = excluded.beta, last_updated = excluded.last_updated, total_samples = excluded.total_samples",
+                (cat, float(c.get("alpha", 1.0)), float(c.get("beta", 1.0)),
+                 float(c.get("last_updated", time.time())), int(c.get("total_samples", 0))),
+            )
+            merged += 1
         _rebuild_search_projection(conn)
         export_scores(conn, storage)
+        export_reliability(conn, storage)
         conn.commit()
     return merged
 
