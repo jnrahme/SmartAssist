@@ -5,7 +5,13 @@ from smartassist import cli
 from smartassist.config import get_storage_path
 from smartassist.hooks.prompt_inject import tokenize
 from smartassist.jsonl_sync import export_state, lesson_text, sync
-from smartassist.store import list_lessons, load_lesson_scores_dict, save_lesson_scores_dict
+from smartassist.store import (
+    list_lessons,
+    load_lesson_scores_dict,
+    load_reliabilities_dict,
+    save_lesson_scores_dict,
+    save_reliabilities_dict,
+)
 
 
 def _write(path, rows):
@@ -58,6 +64,7 @@ def test_feedback_state_survives_a_fresh_store(tmp_path, monkeypatch):
     scores = load_lesson_scores_dict(storage)
     scores["L-0001"].update(ups=3, boost=1.6)
     save_lesson_scores_dict(storage, scores)
+    save_reliabilities_dict(storage, {"gate": {"alpha": 4.0, "beta": 1.0, "total_samples": 3}})
     sync(storage, src)  # writes the state sidecar
     state_file = tmp_path / "lessons.smartassist-state.json"
     assert json.loads(state_file.read_text())["scores"]["L-0001"]["ups"] == 3
@@ -69,6 +76,7 @@ def test_feedback_state_survives_a_fresh_store(tmp_path, monkeypatch):
     assert result["state_merged"] >= 1
     assert load_lesson_scores_dict(get_storage_path())["L-0001"]["ups"] == 3
     assert export_state(get_storage_path())["scores"]["L-0001"]["boost"] == 1.6
+    assert load_reliabilities_dict(get_storage_path())["gate"]["alpha"] == 4.0
 
 
 def test_sync_jsonl_cli(tmp_path, monkeypatch, capsys):
