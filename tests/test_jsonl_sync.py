@@ -25,6 +25,9 @@ def test_lesson_text_combines_title_and_rule():
     )
     assert lesson_text(ROWS[1]) == "Push work early."
     assert lesson_text({"lesson": "Exact text"}) == "Exact text"
+    assert lesson_text({"title": "T", "prevention_rule": "Do X.", "what_happened": "Y broke."}) == (
+        "T. Rule: Do X. Context: Y broke."
+    )
 
 
 def test_sync_imports_by_id_updates_and_retires(tmp_path):

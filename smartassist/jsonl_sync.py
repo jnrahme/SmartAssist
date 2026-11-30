@@ -30,15 +30,22 @@ STATE_VERSION = 1
 
 
 def lesson_text(record: dict[str, Any]) -> str:
+    """Lesson text for search: lesson, or title + rule, plus what happened as context."""
     if record.get("lesson"):
-        return str(record["lesson"]).strip()
-    title = str(record.get("title") or "").strip()
-    rule = str(record.get("prevention_rule") or "").strip()
-    if not rule or rule.startswith(title.rstrip(".:")):
-        return rule or title
-    if not title:
-        return rule
-    return f"{title.rstrip('.')}. Rule: {rule}"
+        text = str(record["lesson"]).strip()
+    else:
+        title = str(record.get("title") or "").strip()
+        rule = str(record.get("prevention_rule") or "").strip()
+        if not rule or rule.startswith(title.rstrip(".:")):
+            text = rule or title
+        elif not title:
+            text = rule
+        else:
+            text = f"{title.rstrip('.')}. Rule: {rule}"
+    what = str(record.get("what_happened") or record.get("context") or "").strip()
+    if what and what not in text:
+        text = f"{text} Context: {what[:400]}"
+    return text
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
