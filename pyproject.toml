@@ -32,7 +32,7 @@ Documentation = "https://github.com/jnrahme/SmartAssist#readme"
 Issues = "https://github.com/jnrahme/SmartAssist/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+dev = ["pytest>=7.0", "setuptools>=68"]
 # Optional semantic retrieval and vector cache (about 2 GB with the model).
 # Without them SmartAssist uses its lexical (BM25-style) + SQLite FTS5 search.
 semantic = [
