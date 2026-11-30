@@ -31,6 +31,7 @@ from pathlib import Path
 
 from smartassist.agent_protocol import (
     render_amp_skill,
+    render_grok_bot_instructions,
     render_codex_agents_md,
     render_manual_system_instructions,
     render_opencode_instructions,
@@ -1548,15 +1549,15 @@ def cmd_setup_agent():
     """Register SmartAssist MCP server with a specific AI agent.
 
     Usage: smartassist setup-agent <agent>
-    Agents: claude, codex, gemini, chatgpt, amp, opencode, all
+    Agents: claude, codex, gemini, chatgpt, amp, opencode, grok, all
     """
     if len(sys.argv) < 3:
         print("Usage: smartassist setup-agent <agent>")
-        print("Agents: claude, codex, gemini, chatgpt, amp, opencode, all")
+        print("Agents: claude, codex, gemini, chatgpt, amp, opencode, grok, all")
         return 1
 
     agent = sys.argv[2].lower()
-    valid = {"claude", "codex", "gemini", "chatgpt", "amp", "opencode", "all"}
+    valid = {"claude", "codex", "gemini", "chatgpt", "amp", "opencode", "grok", "all"}
     if agent not in valid:
         print(f"Unknown agent: {agent}")
         print(f"Valid agents: {', '.join(sorted(valid))}")
@@ -1581,12 +1582,14 @@ def cmd_setup_agent():
             _setup_amp()
         elif a == "opencode":
             _setup_opencode()
+        elif a == "grok":
+            _setup_grok()
         _record_telemetry_event("agent_configured", agent_type=a)
 
     print("\nSetup steps completed for: " + ", ".join(agents))
     if any(a in {"gemini", "chatgpt"} for a in agents):
         print("Gemini and ChatGPT still require manual HTTP adapter setup, described above.")
-    if any(a in {"codex", "amp", "opencode"} for a in agents):
+    if any(a in {"codex", "amp", "opencode", "grok"} for a in agents):
         print("Start a new agent session in this project to load its SmartAssist guidance.")
     return 0
 
@@ -1675,6 +1678,115 @@ def _setup_amp():
     )
     print(f"[amp] SmartAssist skill written to:")
     print(f"      {skill_path}")
+
+
+def _setup_grok():
+    """Write shell-first SmartAssist instructions for Grok Bot agents."""
+    instructions_path = _ensure_project_instruction_file(
+        "grok-bot-instructions.md",
+        render_grok_bot_instructions(),
+    )
+    print("[grok] Grok Bot calls SmartAssist through `smartassist tool` (no local MCP registration).")
+    print("[grok] Add these instructions to the Grok Bot's skill or standing instructions:")
+    print(f"       {instructions_path}")
+
+
+TOOL_NAMES = (
+    "rag_search",
+    "rag_dashboard",
+    "rag_feedback",
+    "apply_feedback_protocol",
+    "create_lesson",
+    "compare_lesson",
+    "boost_lesson",
+    "demote_lesson",
+    "merge_lessons",
+)
+
+
+def cmd_tool():
+    """Call a SmartAssist MCP tool from the shell (for agents without MCP).
+
+    Usage: smartassist tool <name> [--args JSON]
+           smartassist tool --list
+    """
+    import inspect
+    import json as _json
+
+    argv = sys.argv[2:]
+    if not argv or argv[0] in ("-h", "--help"):
+        print("Usage: smartassist tool <name> [--args JSON]")
+        print("       smartassist tool --list")
+        return 0 if argv else 1
+
+    from smartassist import mcp_server
+
+    if argv[0] == "--list":
+        for name in TOOL_NAMES:
+            print(f"{name}{inspect.signature(getattr(mcp_server, name))}")
+        return 0
+
+    name = argv[0]
+    if name not in TOOL_NAMES:
+        print(f"Unknown tool: {name}")
+        print(f"Tools: {', '.join(TOOL_NAMES)}")
+        return 1
+    kwargs = {}
+    if len(argv) >= 3 and argv[1] == "--args":
+        try:
+            kwargs = _json.loads(argv[2])
+        except ValueError as exc:
+            print(f"--args must be a JSON object: {exc}")
+            return 1
+        if not isinstance(kwargs, dict):
+            print("--args must be a JSON object")
+            return 1
+    elif len(argv) > 1:
+        print("Usage: smartassist tool <name> [--args JSON]")
+        return 1
+    try:
+        result = getattr(mcp_server, name)(**kwargs)
+    except TypeError as exc:
+        print(f"Bad arguments for {name}: {exc}")
+        return 1
+    print(result)
+    return 0
+
+
+def cmd_sync_jsonl():
+    """Sync memory with a git-tracked lessons JSONL file.
+
+    Usage: smartassist sync-jsonl <lessons.jsonl> [--state <state.json>]
+    """
+    argv = sys.argv[2:]
+    if not argv or argv[0] in ("-h", "--help"):
+        print("Usage: smartassist sync-jsonl <lessons.jsonl> [--state <state.json>]")
+        print("Imports lessons by id (the file is the source of truth), retires ones removed")
+        print("from it, and round-trips learned feedback through the state file")
+        print("(default: <lessons>.smartassist-state.json next to the JSONL).")
+        return 0 if argv else 1
+    from smartassist.config import get_storage_path
+    from smartassist.jsonl_sync import sync
+
+    jsonl = Path(argv[0])
+    state = None
+    if len(argv) >= 3 and argv[1] == "--state":
+        state = Path(argv[2])
+    if not jsonl.is_file():
+        print(f"No such file: {jsonl}")
+        return 1
+    try:
+        storage = get_storage_path()
+    except RuntimeError as exc:
+        print(exc)
+        return 1
+    result = sync(storage, jsonl, state)
+    print(
+        f"synced {jsonl.name}: {result['added']} added, {result['updated']} updated, "
+        f"{result['unchanged']} unchanged, {result['retired']} retired; "
+        f"{result['state_merged']} feedback records merged; state -> {result['state_path']}"
+    )
+    return 0
 
 
 def _setup_opencode():
@@ -1878,6 +1990,8 @@ def main():
         "seed": cmd_seed,
         "compare-lessons": cmd_compare_lessons,
         "version": cmd_version,
+        "tool": cmd_tool,
+        "sync-jsonl": cmd_sync_jsonl,
     }
 
     if len(sys.argv) >= 2 and sys.argv[1] in ("-V", "--version"):
@@ -1893,8 +2007,10 @@ def main():
         print("Connect an agent:")
         print(f"  {'setup':<17} Set up Claude Code for this project")
         print(
-            f"  {'setup-agent':<17} Set up claude, codex, gemini, chatgpt, amp, opencode, or all"
+            f"  {'setup-agent':<17} Set up claude, codex, gemini, chatgpt, amp, opencode, grok, or all"
         )
+        print(f"  {'tool':<17} Call a memory tool from the shell (agents without MCP)")
+        print(f"  {'sync-jsonl':<17} Sync memory with a git-tracked lessons JSONL file")
         print(f"  {'doctor':<17} Check Claude Code setup and show fixes [--json]")
         print(f"  {'init':<17} Prepare memory for the current project")
         print("\nUse and review memory:")

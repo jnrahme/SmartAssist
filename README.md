@@ -70,6 +70,20 @@ Not live yet:
 
 Prerequisites: Python 3.10+
 
+The default install is light (about 60 MB) and searches with SmartAssist's
+lexical ranking plus SQLite FTS5. Optional semantic retrieval needs the
+`semantic` extra (sentence-transformers and LanceDB, about 2 GB with the model):
+`pipx install "smartassist[semantic] @ git+https://github.com/jnrahme/SmartAssist.git"`.
+
+### Keep memory in git (`sync-jsonl`)
+
+If your lessons live in a git-tracked JSONL file (one `{"id", "title" or "lesson",
+"prevention_rule", "category"}` object per line), `smartassist sync-jsonl lessons.jsonl`
+imports them under their own ids, retires ones removed from the file, and writes
+the learned feedback (boosts, ups/downs, Thompson state) to
+`lessons.smartassist-state.json` next to it. Commit both files and a fresh machine
+can rebuild the same memory with one command.
+
 ---
 
 ## Agent Setup Surfaces
@@ -96,6 +110,7 @@ smartassist setup-agent all
 | **ChatGPT** | Via HTTP | Via GPT instructions | No | OpenAPI custom action + GPT instructions |
 | **Amp** | Via CLI | Via workspace skill | No | `smartassist setup-agent amp` |
 | **OpenCode** | Yes | Via `opencode.json` instructions | No | `smartassist setup-agent opencode` |
+| **Grok Bot** | Via CLI (`smartassist tool`) | Via generated instructions | No | `smartassist setup-agent grok` |
 
 Claude Code gets the richest experience with automatic hook injection on every prompt. Codex has setup plus targeted validation in this repo. The other agents rely on their native instruction surfaces and the same SmartAssist feedback workflow through `apply_feedback_protocol`, but they still need broader end-to-end runtime validation before the whole matrix should be treated as equally production-ready.
 
@@ -225,7 +240,7 @@ Works with any LLM: Claude, Codex, Anthropic API, OpenAI API, Ollama (local), or
 
 ```bash
 smartassist setup              # Full Claude Code setup (MCP + hooks + init)
-smartassist setup-agent <agent> # Register with: claude, codex, gemini, chatgpt, amp, opencode, all
+smartassist setup-agent <agent> # Register with: claude, codex, gemini, chatgpt, amp, opencode, grok, all
 smartassist doctor             # Audit install readiness
 smartassist init               # Initialize current project
 smartassist serve              # Start MCP server (stdio)

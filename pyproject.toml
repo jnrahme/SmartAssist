@@ -23,8 +23,6 @@ classifiers = [
 ]
 dependencies = [
     "mcp>=1.0.0,<2",
-    "sentence-transformers>=3.0.0,<4",
-    "lancedb>=0.15.0,<1",
 ]
 
 [project.urls]
@@ -34,7 +32,13 @@ Documentation = "https://github.com/jnrahme/SmartAssist#readme"
 Issues = "https://github.com/jnrahme/SmartAssist/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+dev = ["pytest>=7.0", "setuptools>=68"]
+# Optional semantic retrieval and vector cache (about 2 GB with the model).
+# Without them SmartAssist uses its lexical (BM25-style) + SQLite FTS5 search.
+semantic = [
+    "sentence-transformers>=3.0.0,<4",
+    "lancedb>=0.15.0,<1",
+]
 
 [project.scripts]
 smartassist = "smartassist.cli:main"

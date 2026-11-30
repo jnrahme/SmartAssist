@@ -55,6 +55,19 @@ OpenCode model defaults: `anthropic/claude-sonnet-4-5` plus
 `anthropic/claude-haiku-4-5` for `small_model`. Change those top-level strings if your team
 uses a different provider.
 
+### Grok Bot
+Run `smartassist setup-agent grok`. Grok Bot agents work from a shell and cannot register a
+local MCP server, so this writes `.smartassist/grok-bot-instructions.md`, which tells the bot
+to call the same tools through the CLI:
+
+```bash
+smartassist tool --list
+smartassist tool rag_search --args '{"query": "release checklist", "top_k": 5}'
+smartassist tool apply_feedback_protocol --args '{"feedback": "Regenerate derived files before every gate run", "sentiment": "negative"}'
+```
+
+Add that file to the bot's skill or standing instructions. Not yet validated end to end on a live Grok Bot run.
+
 ## What Each Agent Gets
 
 | Feature | Claude | Codex | Gemini | ChatGPT | Amp | OpenCode |
