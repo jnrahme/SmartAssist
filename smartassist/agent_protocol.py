@@ -76,6 +76,30 @@ def render_amp_skill() -> str:
     )
 
 
+def render_grok_bot_instructions() -> str:
+    body = render_feedback_protocol().replace(
+        "Call `apply_feedback_protocol`", "Run `smartassist tool apply_feedback_protocol`"
+    )
+    return (
+        "# SmartAssist Memory for Grok Bot\n\n"
+        "Grok Bot agents work from a shell on their box and cannot register a local MCP server,\n"
+        "so they call the same SmartAssist tools through the CLI. Run every command from the\n"
+        "project root so the project's own memory is used.\n\n"
+        "## Before major work\n\n"
+        "Search for project rules and past mistakes first:\n\n"
+        "```bash\n"
+        "smartassist tool rag_search --args '{\"query\": \"stale generated files before merge\", \"top_k\": 5}'\n"
+        "```\n\n"
+        "## On feedback or a repeated mistake\n\n"
+        "```bash\n"
+        "smartassist tool apply_feedback_protocol --args '{\"feedback\": \"Regenerate derived files before every gate run\", \"sentiment\": \"negative\", \"category\": \"testing\", \"intensity\": 4}'\n"
+        "```\n\n"
+        "List every tool and its arguments with `smartassist tool --list`.\n"
+        "Never put passwords, tokens, or keys in a lesson.\n\n"
+        f"{body}\n"
+    )
+
+
 def render_manual_system_instructions(agent_name: str) -> str:
     body = render_feedback_protocol()
     return (

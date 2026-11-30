@@ -96,6 +96,7 @@ smartassist setup-agent all
 | **ChatGPT** | Via HTTP | Via GPT instructions | No | OpenAPI custom action + GPT instructions |
 | **Amp** | Via CLI | Via workspace skill | No | `smartassist setup-agent amp` |
 | **OpenCode** | Yes | Via `opencode.json` instructions | No | `smartassist setup-agent opencode` |
+| **Grok Bot** | Via CLI (`smartassist tool`) | Via generated instructions | No | `smartassist setup-agent grok` |
 
 Claude Code gets the richest experience with automatic hook injection on every prompt. Codex has setup plus targeted validation in this repo. The other agents rely on their native instruction surfaces and the same SmartAssist feedback workflow through `apply_feedback_protocol`, but they still need broader end-to-end runtime validation before the whole matrix should be treated as equally production-ready.
 
@@ -225,7 +226,7 @@ Works with any LLM: Claude, Codex, Anthropic API, OpenAI API, Ollama (local), or
 
 ```bash
 smartassist setup              # Full Claude Code setup (MCP + hooks + init)
-smartassist setup-agent <agent> # Register with: claude, codex, gemini, chatgpt, amp, opencode, all
+smartassist setup-agent <agent> # Register with: claude, codex, gemini, chatgpt, amp, opencode, grok, all
 smartassist doctor             # Audit install readiness
 smartassist init               # Initialize current project
 smartassist serve              # Start MCP server (stdio)
