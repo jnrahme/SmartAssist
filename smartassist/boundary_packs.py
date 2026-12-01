@@ -14,6 +14,7 @@ from typing import Any
 
 from smartassist.config import atomic_write_json, get_storage_path, locked_update_json
 from smartassist.gates import get_prevention_rules_path
+from smartassist.learned_gates import learned_rules_for_boundaries, merge_learned_rules
 from smartassist.store import (
     SYNTHETIC_EVENT_SOURCES,
     event_source,
@@ -348,7 +349,10 @@ def _update_prevention_rules(storage_path: Path, promoted_boundaries: list[dict[
 
         document["version"] = BOUNDARY_PACK_VERSION
         document["updated_at"] = datetime.now().isoformat()
-        document["rules"] = rules
+        document["rules"] = merge_learned_rules(
+            rules,
+            learned_rules_for_boundaries(promoted_boundaries),
+        )
         document["promoted_boundaries"] = promoted_boundaries
         return document
 
