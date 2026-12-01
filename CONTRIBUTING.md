@@ -23,7 +23,7 @@ If you are new to the repo, start with issues labeled `good first issue` or
 - If you touch retrieval, memory, ranking, or feedback attribution, read
   [MEMORY.md](MEMORY.md) before changing code.
 - By submitting a contribution, you agree that it will be licensed under the
-  repository's current BUSL-1.1 terms.
+  repository's MIT license.
 
 ## Local Setup
 
