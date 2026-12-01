@@ -16,7 +16,7 @@ from pathlib import Path
 
 from smartassist.config import get_storage_path, get_project_root
 from smartassist.project_facts import detect_commit_convention
-from smartassist.gates import build_pretool_hook_output, evaluate_pretool_gate
+from smartassist.gates import GateDecision, build_pretool_hook_output, evaluate_pretool_gate
 from smartassist.store import append_feedback_event, ensure_lesson
 
 DEBUG_STATEMENT_LESSON = "Remove debug statements (console.log, print, debugger) before committing."
@@ -330,27 +330,78 @@ def _load_hook_input():
     return payload if isinstance(payload, dict) else None
 
 
+def _block_pretool(message: str) -> None:
+    """Deny the tool when the gate cannot make a decision.
+
+    Claude Code treats exit 0 as success and any exit other than 2 as a hook
+    failure that still lets the tool run. An unread payload or a crash in the
+    checker used to fall through that path. Exit 2 blocks the action, and the
+    JSON deny covers runners that honor permissionDecision.
+    """
+    decision = GateDecision(
+        gate_id="pretool-hook-error",
+        action="deny",
+        message=message,
+        severity="critical",
+    )
+    print(json.dumps(build_pretool_hook_output(decision)))
+    print(message, file=sys.stderr)
+    raise SystemExit(2)
+
+
 def handle_pre_tool_use(hook_input: dict) -> None:
     """Evaluate gates and then run any silent side effects."""
     tool_name = str(hook_input.get("tool_name") or "").strip()
     tool_input = hook_input.get("tool_input")
-    decision = evaluate_pretool_gate(tool_name, tool_input)
+    try:
+        decision = evaluate_pretool_gate(tool_name, tool_input)
+    except Exception as exc:
+        _block_pretool(
+            "SmartAssist could not check this action "
+            f"({type(exc).__name__}), so it was blocked."
+        )
+        return
 
     if decision is not None:
-        print(json.dumps(build_pretool_hook_output(decision)))
+        try:
+            print(json.dumps(build_pretool_hook_output(decision)))
+        except Exception as exc:
+            _block_pretool(
+                "SmartAssist could not report its gate decision "
+                f"({type(exc).__name__}), so the action was blocked."
+            )
         return
 
     if tool_name == "Bash":
-        capture_commit_lessons(verbose=False)
+        # The gate already allowed this command. A failure while recording the
+        # commit must not turn that allow into a crash, and must not deny it.
+        try:
+            capture_commit_lessons(verbose=False)
+        except Exception as exc:
+            print(
+                f"SmartAssist commit capture failed: {type(exc).__name__}",
+                file=sys.stderr,
+            )
 
 
 def main():
-    hook_input = _load_hook_input()
-    if hook_input is not None:
-        handle_pre_tool_use(hook_input)
+    try:
+        interactive = bool(sys.stdin.isatty())
+    except Exception:
+        interactive = False
+
+    if interactive:
+        capture_commit_lessons(verbose=True)
         return
 
-    capture_commit_lessons(verbose=True)
+    hook_input = _load_hook_input()
+    if not isinstance(hook_input, dict) or not str(hook_input.get("tool_name") or "").strip():
+        _block_pretool(
+            "SmartAssist could not read the PreToolUse payload, so the action was blocked."
+        )
+        return
+
+    handle_pre_tool_use(hook_input)
 
 
 if __name__ == "__main__":
