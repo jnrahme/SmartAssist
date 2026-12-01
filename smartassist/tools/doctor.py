@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 from pathlib import Path
@@ -138,6 +139,111 @@ def _collect_hook_command_status(settings_path: Path) -> dict:
     return _ok("Hook commands", "All registered SmartAssist hook commands are executable")
 
 
+def _matcher_includes_bash(matcher) -> bool:
+    """True when a PreToolUse matcher can see a Bash tool call.
+
+    An omitted matcher runs for every tool. Claude matchers are regular
+    expressions, so ``Bash|Edit|Write`` matches Bash and ``Edit`` does not.
+    """
+    if matcher is None:
+        return True
+    text = str(matcher).strip()
+    if text in {"", "*"}:
+        return True
+    try:
+        return re.search(text, "Bash") is not None
+    except re.error:
+        return True
+
+
+def _pretool_settings_paths() -> list[tuple[str, Path]]:
+    """Settings files in the order Claude applies them, without duplicates."""
+    home = Path.home()
+    cwd = Path.cwd()
+    candidates = [
+        ("user", home / ".claude" / "settings.json"),
+        ("user-local", home / ".claude" / "settings.local.json"),
+        ("project", cwd / ".claude" / "settings.json"),
+        ("project-local", cwd / ".claude" / "settings.local.json"),
+    ]
+    seen: set[Path] = set()
+    paths: list[tuple[str, Path]] = []
+    for source, path in candidates:
+        if not path.exists():
+            continue
+        resolved = path.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        paths.append((source, path))
+    return paths
+
+
+def pretool_hook_entries() -> list[dict]:
+    """PreToolUse command hooks in settings order."""
+    entries: list[dict] = []
+    for source, path in _pretool_settings_paths():
+        groups = _load_settings(path).get("hooks", {}).get("PreToolUse", [])
+        if not isinstance(groups, list):
+            continue
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            matcher = group.get("matcher")
+            hooks = group.get("hooks", [])
+            if not isinstance(hooks, list):
+                continue
+            for inner in hooks:
+                if not isinstance(inner, dict):
+                    continue
+                command = str(inner.get("command") or "").strip()
+                if not command:
+                    continue
+                entries.append({"source": source, "matcher": matcher, "command": command})
+    return entries
+
+
+def later_pretool_rewriters(entries: list[dict]) -> list[dict]:
+    """Hooks that run after SmartAssist and can still change a Bash command.
+
+    PreToolUse hooks can return a replacement command. One that runs after
+    ``smartassist-commit-hook`` can swap in a command the gate already allowed.
+    """
+    smartassist_at = [
+        index
+        for index, entry in enumerate(entries)
+        if _is_hook_command(entry.get("command"), "smartassist-commit-hook")
+    ]
+    if not smartassist_at:
+        return []
+    cutoff = smartassist_at[0]
+    return [
+        entry
+        for index, entry in enumerate(entries)
+        if index > cutoff
+        and not _is_hook_command(entry.get("command"), "smartassist-commit-hook")
+        and _matcher_includes_bash(entry.get("matcher"))
+    ]
+
+
+def _collect_pretool_rewriter_status() -> dict:
+    later = later_pretool_rewriters(pretool_hook_entries())
+    if not later:
+        return _ok(
+            "PreToolUse order",
+            "No later PreToolUse hook can rewrite a Bash command SmartAssist already allowed",
+        )
+    described = ", ".join(
+        f"{entry['command']} ({entry['source']} settings)"
+        for entry in later
+    )
+    return _warn(
+        "PreToolUse order",
+        "These hooks run after SmartAssist and can replace a Bash command the gate "
+        f"already allowed: {described}",
+    )
+
+
 def _collect_data_status() -> dict:
     try:
         data_dir = get_data_dir()
@@ -210,6 +316,7 @@ def collect_doctor_report() -> dict:
             _fail("Hooks", f"{settings_path} is missing; run 'smartassist setup'")
         )
 
+    checks.append(_collect_pretool_rewriter_status())
     checks.append(_collect_data_status())
 
     failing = [check for check in checks if check["status"] == "fail"]
@@ -243,6 +350,7 @@ def report_to_text(report: dict) -> str:
         "MCP registration": "Agent connection settings",
         "Hooks": "Automatic memory hooks",
         "Hook commands": "Hook commands",
+        "PreToolUse order": "Other PreToolUse hooks",
         "Project data": "Project memory",
     }
 
