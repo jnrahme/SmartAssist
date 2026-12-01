@@ -9,7 +9,8 @@ import shutil
 from pathlib import Path
 
 from smartassist.claude_config import get_mcp_status
-from smartassist.config import get_data_dir
+from smartassist.config import get_data_dir, get_storage_path
+from smartassist.hook_errors import recent_hook_errors
 from smartassist.runtime import resolve_cli_invocation
 
 EXPECTED_HOOKS = {
@@ -161,6 +162,21 @@ def _collect_data_status() -> dict:
     return _ok("Project data", str(data_dir))
 
 
+def _collect_hook_error_status() -> dict:
+    """Surface learning-loop failures that the hooks used to swallow."""
+    try:
+        storage = get_storage_path()
+    except RuntimeError:
+        return _ok("Hook errors", "No project data directory to check for hook errors")
+    recent = recent_hook_errors(storage)
+    if not recent:
+        return _ok("Hook errors", "No hook errors recorded")
+    return _warn(
+        "Hook errors",
+        "Recent hook failures were recorded in hook_errors.log: " + " | ".join(recent),
+    )
+
+
 def collect_doctor_report() -> dict:
     """Return a SmartAssist install-readiness report for the current environment."""
     checks: list[dict] = []
@@ -211,6 +227,7 @@ def collect_doctor_report() -> dict:
         )
 
     checks.append(_collect_data_status())
+    checks.append(_collect_hook_error_status())
 
     failing = [check for check in checks if check["status"] == "fail"]
     warning = [check for check in checks if check["status"] == "warn"]
@@ -244,6 +261,7 @@ def report_to_text(report: dict) -> str:
         "Hooks": "Automatic memory hooks",
         "Hook commands": "Hook commands",
         "Project data": "Project memory",
+        "Hook errors": "Hook errors",
     }
 
     for check in report["checks"]:

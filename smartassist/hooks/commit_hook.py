@@ -15,9 +15,17 @@ import re
 from pathlib import Path
 
 from smartassist.config import get_storage_path, get_project_root
+from smartassist.hook_errors import record_hook_error
 from smartassist.project_facts import detect_commit_convention
 from smartassist.gates import build_pretool_hook_output, evaluate_pretool_gate
 from smartassist.store import append_feedback_event, ensure_lesson
+
+_GIT_FAILURES = (
+    subprocess.CalledProcessError,
+    subprocess.TimeoutExpired,
+    FileNotFoundError,
+    OSError,
+)
 
 DEBUG_STATEMENT_LESSON = "Remove debug statements (console.log, print, debugger) before committing."
 # Only these commit-hook findings become lessons; the rest stay events (ADR 0001).
@@ -35,7 +43,10 @@ def get_last_commit_info():
         ).strip()
         sha, msg, timestamp = raw.split("\n", 2)
         return {"sha": sha, "message": msg, "timestamp": int(timestamp)}
-    except Exception:
+    except _GIT_FAILURES:
+        return None
+    except Exception as exc:
+        record_hook_error("commit_hook", "get_last_commit_info", exc)
         return None
 
 
@@ -48,7 +59,10 @@ def get_commit_diff():
             cwd=project_root, text=True, stderr=subprocess.DEVNULL
         ).strip()
         return diff
-    except Exception:
+    except _GIT_FAILURES:
+        return ""
+    except Exception as exc:
+        record_hook_error("commit_hook", "get_commit_diff", exc)
         return ""
 
 
@@ -61,7 +75,10 @@ def get_changed_files():
             cwd=project_root, text=True, stderr=subprocess.DEVNULL
         ).strip().split("\n")
         return [f for f in files if f]
-    except Exception:
+    except _GIT_FAILURES:
+        return []
+    except Exception as exc:
+        record_hook_error("commit_hook", "get_changed_files", exc)
         return []
 
 
@@ -76,7 +93,10 @@ def get_commit_diff_content():
         )
         # Limit to first 5000 chars to keep analysis fast
         return diff[:5000]
-    except Exception:
+    except _GIT_FAILURES:
+        return ""
+    except Exception as exc:
+        record_hook_error("commit_hook", "get_commit_diff_content", exc)
         return ""
 
 
@@ -97,7 +117,10 @@ def already_captured(sha):
     try:
         data = json.loads(capture_log.read_text())
         return sha in data.get("captured_shas", [])
-    except Exception:
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        return False
+    except Exception as exc:
+        record_hook_error("commit_hook", "already_captured", exc)
         return False
 
 
@@ -107,7 +130,10 @@ def mark_captured(sha):
     capture_log = storage_path / "commit_captures.json"
     try:
         data = json.loads(capture_log.read_text()) if capture_log.exists() else {}
-    except Exception:
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        data = {}
+    except Exception as exc:
+        record_hook_error("commit_hook", "mark_captured", exc)
         data = {}
     shas = data.get("captured_shas", [])
     shas.append(sha)
@@ -126,7 +152,10 @@ CONVENTIONAL_COMMIT = re.compile(
 def project_root_or_none():
     try:
         return get_project_root()
-    except Exception:
+    except RuntimeError:
+        return None
+    except Exception as exc:
+        record_hook_error("commit_hook", "project_root", exc)
         return None
 
 
@@ -143,8 +172,10 @@ def extract_lessons_from_commit(commit_info, changed_files, diff_content):
             ["git", "rev-parse", "--abbrev-ref", "HEAD"],
             cwd=project_root, text=True
         ).strip()
-    except Exception:
+    except _GIT_FAILURES:
         pass
+    except Exception as exc:
+        record_hook_error("commit_hook", "current_branch", exc)
 
     # ── Detect patterns in changed files ─────────────────────────────
     test_files = [f for f in changed_files if "__tests__" in f or ".test." in f]
@@ -302,8 +333,8 @@ def capture_commit_lessons(*, verbose: bool = True):
             [sys.executable, "-m", "smartassist.hooks.vectorize_learnings"],
             capture_output=True, timeout=15
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        record_hook_error("commit_hook", "vectorize", exc)
 
     if verbose:
         print(f"\nCaptured {len(lessons)} lesson(s) from commit {commit_info['sha'][:8]}")
@@ -319,7 +350,8 @@ def _load_hook_input():
     try:
         if sys.stdin.isatty():
             return None
-    except Exception:
+    except Exception as exc:
+        record_hook_error("commit_hook", "stdin", exc)
         return None
 
     try:

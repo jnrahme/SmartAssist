@@ -19,6 +19,7 @@ from math import log
 from datetime import datetime
 
 from smartassist.config import get_storage_path
+from smartassist.hook_errors import record_hook_error
 from smartassist.lesson_feedback import (
     load_lesson_scores,
     load_last_injection,
@@ -437,7 +438,10 @@ def read_counter(storage_path):
     try:
         data = json.loads(counter_file.read_text())
         return data.get("prompt_count", 0), data.get("inject_count", 0)
-    except Exception:
+    except FileNotFoundError:
+        return 0, 0
+    except (OSError, json.JSONDecodeError, UnicodeError) as exc:
+        record_hook_error("prompt_inject", "read_counter", exc)
         return 0, 0
 
 
@@ -453,8 +457,8 @@ def write_counter(storage_path, prompt_count, inject_count):
                 "inject_count": inject_count,
             },
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        record_hook_error("prompt_inject", "write_counter", exc)
 
 
 _MAX_LIVE_LOG_BYTES = 512 * 1024  # 512 KB
@@ -575,8 +579,8 @@ def write_to_live_log(
     try:
         with open(live_log, "a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
-    except Exception:
-        pass
+    except Exception as exc:
+        record_hook_error("prompt_inject", "live_log", exc)
 
 
 # ── V2 Feedback System ────────────────────────────────────────────────────
@@ -795,8 +799,8 @@ def write_to_live_log_feedback(
     try:
         with open(live_log, "a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
-    except Exception:
-        pass
+    except Exception as exc:
+        record_hook_error("prompt_inject", "live_log", exc)
 
 
 def _normalize_lesson(text):
@@ -876,8 +880,9 @@ def main():
                         sentiment, injected_for_attribution
                     )
                     update_thompson_batch(storage_path_for_thompson, attributions)
-        except Exception:
-            pass  # Never break the hook over Thompson updates
+        except Exception as exc:
+            # Keep answering the prompt. The failure is still visible to doctor.
+            record_hook_error("prompt_inject", "attribute_feedback", exc)
 
         # Immediate lesson creation — guaranteed, no LLM dependency
         created_id, created_lesson = None, None
@@ -947,7 +952,8 @@ def main():
 
     try:
         lessons = current_lessons(storage_path)
-    except Exception:
+    except Exception as exc:
+        record_hook_error("prompt_inject", "load_lessons", exc)
         return
 
     if not lessons:
@@ -981,8 +987,8 @@ def main():
         if lesson_ids:
             thompson_data = load_thompson_batch(storage_path, lesson_ids)
             results = thompson_rerank(results, thompson_data)
-    except Exception:
-        pass  # Fall back to non-Thompson ranking
+    except Exception as exc:
+        record_hook_error("prompt_inject", "thompson_rerank", exc)
 
     # Session deduplication
     already_injected = set()
@@ -1017,8 +1023,8 @@ def main():
         injected_ids = [str(r["id"]) for r in results if r.get("id")]
         if injected_ids:
             record_injection(storage_path, injected_ids)
-    except Exception:
-        pass
+    except Exception as exc:
+        record_hook_error("prompt_inject", "record_injection", exc)
 
     if session_id:
         new_ids = {str(r["id"]) for r in results if r.get("id")}
@@ -1055,8 +1061,8 @@ def main():
         evidence = evidence_event_ids(storage_path, [ep.get("source_id", "") for ep in ep_results])
         root = project_root_for_storage(storage_path)
         episodes.extend(relevant_episodes(ep_results, evidence, root, stale_reason, query_tokens))
-    except Exception:
-        pass
+    except Exception as exc:
+        record_hook_error("prompt_inject", "episodic_search", exc)
 
     # Split results into lessons (semantic memory) and any events that came through
     semantic_lessons = [
