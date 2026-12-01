@@ -19,6 +19,7 @@ from math import log
 from datetime import datetime
 
 from smartassist.config import get_storage_path
+from smartassist.redact import redact_text
 from smartassist.lesson_feedback import (
     load_lesson_scores,
     load_last_injection,
@@ -503,8 +504,9 @@ def write_to_live_log(
     lines.append(f"\033[90m  {now}  |  Prompt #{prompt_count}\033[0m")
     lines.append(f"\033[36m\033[1m  PROMPT\033[0m")
 
-    preview = user_message.strip().replace("\n", " ")[:80]
-    if len(user_message.strip()) > 80:
+    safe_message = redact_text(user_message)
+    preview = safe_message.strip().replace("\n", " ")[:80]
+    if len(safe_message.strip()) > 80:
         preview += "..."
     lines.append(f'  \033[97m"{preview}"\033[0m')
 
@@ -544,7 +546,7 @@ def write_to_live_log(
             pct = min(int(r["score"] * 100), 99)
             cat = r["category"]
             lid = r.get("id", "???")
-            text = r["lesson"][:80]
+            text = redact_text(r["lesson"])[:80]
             is_deduped = lid in deduped_ids
 
             if is_deduped:
@@ -755,6 +757,8 @@ def write_to_live_log_feedback(
     storage_path, signal_text, sentiment, user_context="", reinforcement_results=None
 ):
     """Write feedback detection event to rag_live.log for the monitor terminal."""
+    signal_text = redact_text(signal_text)
+    user_context = redact_text(user_context)
     live_log = storage_path / "rag_live.log"
     now = datetime.now().strftime("%H:%M:%S")
 

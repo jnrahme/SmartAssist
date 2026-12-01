@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from smartassist.config import atomic_write_json, get_storage_path
+from smartassist.redact import redact_mapping, redact_text
 
 DEFAULT_BOOST = 1.0
 DEFAULT_METRICS = {
@@ -1310,6 +1311,7 @@ def add_lesson(
     origin: str = "runtime",
     state: str = "active",
 ) -> tuple[str | None, str | None]:
+    lesson_text = redact_text(lesson_text)
     storage = _resolve_storage_path(storage_path)
     with open_store(storage, sync=(_SYNC_LESSONS, _SYNC_SCORES)) as conn:
         # Take the write lock before reading max(id) so concurrent writers
@@ -1916,6 +1918,7 @@ def append_feedback_event(
     storage_path: Path | str | None,
     event: dict[str, Any],
 ) -> None:
+    event = redact_mapping(event, ("query", "response", "correction", "context"))
     storage = _resolve_storage_path(storage_path)
     with open_store(storage, sync=(_SYNC_LESSONS, _SYNC_SCORES, _SYNC_EVENTS)) as conn:
         conn.execute(

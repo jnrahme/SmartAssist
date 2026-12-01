@@ -571,7 +571,9 @@ def _context_to_lesson(user_context):
     if not has_verb:
         return None
 
-    return text
+    from smartassist.redact import redact_text
+
+    return redact_text(text)
 
 
 _CATEGORY_KEYWORDS = {
@@ -785,12 +787,14 @@ def log_comparison_entry(
         lesson_text: The lesson text (or None if gates failed).
         passed_gates: Whether it passed quality gates.
     """
+    from smartassist.redact import redact_text
+
     entry = {
         "timestamp": time.time(),
         "source": source,
         "sentiment": sentiment,
-        "feedback_context": feedback_context,
-        "lesson_text": lesson_text,
+        "feedback_context": redact_text(feedback_context),
+        "lesson_text": redact_text(lesson_text),
         "passed_gates": passed_gates,
     }
     comparison_log = storage_path / "lesson_comparison.jsonl"
