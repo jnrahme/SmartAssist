@@ -23,6 +23,11 @@ GateMatcher = Literal[
     "lockfile_reset",
     "sensitive_env_path",
     "sensitive_env_command",
+    "git_reset_hard",
+    "git_clean_forced",
+    "rm_root_or_home",
+    "sql_drop_table",
+    "cloud_wipe",
     "regex",
 ]
 GateTarget = Literal["command", "path"]
@@ -101,6 +106,11 @@ class GateRule:
             "lockfile_reset",
             "sensitive_env_path",
             "sensitive_env_command",
+            "git_reset_hard",
+            "git_clean_forced",
+            "rm_root_or_home",
+            "sql_drop_table",
+            "cloud_wipe",
             "regex",
         }:
             return None
@@ -157,6 +167,46 @@ DEFAULT_RULES: tuple[GateRule, ...] = (
         action="deny",
         message="Force pushes are blocked. Use a safer branch-based workflow instead.",
         matcher="force_push",
+        tool_names=("Bash",),
+        severity="critical",
+    ),
+    GateRule(
+        id="deny-git-reset-hard",
+        action="deny",
+        message="git reset --hard discards uncommitted work. Commit or stash before resetting.",
+        matcher="git_reset_hard",
+        tool_names=("Bash",),
+        severity="critical",
+    ),
+    GateRule(
+        id="deny-git-clean-forced",
+        action="deny",
+        message="git clean with force plus directory or ignored-file flags deletes files that are not in git.",
+        matcher="git_clean_forced",
+        tool_names=("Bash",),
+        severity="critical",
+    ),
+    GateRule(
+        id="deny-rm-root-or-home",
+        action="deny",
+        message="Refusing to recursively delete the filesystem root or the home directory.",
+        matcher="rm_root_or_home",
+        tool_names=("Bash",),
+        severity="critical",
+    ),
+    GateRule(
+        id="deny-sql-drop-table",
+        action="deny",
+        message="DROP TABLE is blocked. Use a reviewed migration instead of dropping a table from the shell.",
+        matcher="sql_drop_table",
+        tool_names=("Bash",),
+        severity="critical",
+    ),
+    GateRule(
+        id="deny-cloud-wipe",
+        action="deny",
+        message="This command can destroy cloud or cluster resources. Run it outside the agent after a human review.",
+        matcher="cloud_wipe",
         tool_names=("Bash",),
         severity="critical",
     ),
@@ -417,6 +467,16 @@ def _matches_rule(rule: GateRule, tool_input: dict[str, Any], *, project_root: P
 
     if rule.matcher == "force_push":
         return _is_force_push_command(command)
+    if rule.matcher == "git_reset_hard":
+        return _command_has(_is_git_reset_hard, command)
+    if rule.matcher == "git_clean_forced":
+        return _command_has(_is_git_clean_forced, command)
+    if rule.matcher == "rm_root_or_home":
+        return _command_has(_is_rm_root_or_home, command)
+    if rule.matcher == "sql_drop_table":
+        return _command_has(_is_sql_drop_table, command)
+    if rule.matcher == "cloud_wipe":
+        return _command_has(_is_cloud_wipe, command)
     if rule.matcher == "protected_branch_push":
         return _is_protected_branch_push(command, project_root=project_root)
     if rule.matcher == "lockfile_reset":
@@ -445,6 +505,130 @@ def _iter_command_tokens(command: str) -> list[list[str]]:
         if tokens:
             out.append(tokens)
     return out
+
+
+_WRAPPERS = {"sudo", "command", "time", "nohup"}
+_SQL_DROP_TABLE = re.compile(r"\bdrop\s+table\b", re.IGNORECASE)
+_PROSE_PROGRAMS = {"echo", "printf"}
+
+
+def _unwrap_command(tokens: list[str]) -> list[str]:
+    """Drop sudo and similar prefixes so the real program is tokens[0]."""
+    out = list(tokens)
+    while out and Path(out[0]).name.lower() in _WRAPPERS:
+        if Path(out[0]).name.lower() == "sudo":
+            out = out[1:]
+            while out and out[0].startswith("-"):
+                if out[0] in {"-u", "-g", "-C"} and len(out) > 1:
+                    out = out[2:]
+                else:
+                    out = out[1:]
+            continue
+        out = out[1:]
+    return out
+
+
+def _command_has(predicate, command: str) -> bool:
+    for tokens in _iter_command_tokens(command):
+        unwrapped = _unwrap_command(tokens)
+        if unwrapped and predicate(unwrapped):
+            return True
+    return False
+
+
+def _program(tokens: list[str]) -> str:
+    return Path(tokens[0]).name.lower()
+
+
+def _short_flags(token: str) -> str:
+    if token.startswith("-") and not token.startswith("--"):
+        return token[1:]
+    return ""
+
+
+def _is_git_reset_hard(tokens: list[str]) -> bool:
+    return len(tokens) >= 3 and _program(tokens) == "git" and tokens[1] == "reset" and "--hard" in tokens[2:]
+
+
+def _is_git_clean_forced(tokens: list[str]) -> bool:
+    if len(tokens) < 3 or _program(tokens) != "git" or tokens[1] != "clean":
+        return False
+    forced = False
+    broad = False
+    dry_run = False
+    for token in tokens[2:]:
+        if token in {"-n", "--dry-run"}:
+            dry_run = True
+        letters = _short_flags(token)
+        if "n" in letters:
+            dry_run = True
+        if token in {"-f", "--force"} or "f" in letters:
+            forced = True
+        if token in {"-d", "-x", "-X"} or any(letter in letters for letter in "dxX"):
+            broad = True
+    return forced and broad and not dry_run
+
+
+def _is_rm_root_or_home(tokens: list[str]) -> bool:
+    if _program(tokens) != "rm":
+        return False
+    recursive = False
+    force = False
+    paths: list[str] = []
+    i = 1
+    while i < len(tokens):
+        token = tokens[i]
+        if token == "--":
+            paths.extend(tokens[i + 1 :])
+            break
+        letters = _short_flags(token)
+        if token in {"-r", "-R", "--recursive"} or "r" in letters.lower():
+            recursive = True
+        if token in {"-f", "--force"} or "f" in letters:
+            force = True
+        if token.startswith("-"):
+            i += 1
+            continue
+        paths.append(token)
+        i += 1
+    if not (recursive and force):
+        return False
+    return any(_path_is_root_or_home(path) for path in paths)
+
+
+def _path_is_root_or_home(path: str) -> bool:
+    raw = path.strip().strip("'\"")
+    if raw in {"/", "/*", "//"}:
+        return True
+    lowered = raw.lower()
+    if lowered in {"~", "~/", "~/*", "$home", "$home/", "$home/*", "${home}", "${home}/", "${home}/*"}:
+        return True
+    home = str(Path.home())
+    return raw in {home, home + "/", home + "/*"}
+
+
+def _is_sql_drop_table(tokens: list[str]) -> bool:
+    if _program(tokens) in _PROSE_PROGRAMS:
+        return False
+    return _SQL_DROP_TABLE.search(" ".join(tokens[1:])) is not None
+
+
+def _is_cloud_wipe(tokens: list[str]) -> bool:
+    program = _program(tokens)
+    rest = [token.lower() for token in tokens[1:]]
+    if program == "terraform" and "destroy" in rest:
+        return True
+    if program == "kubectl" and rest:
+        if rest[0] != "delete":
+            return False
+        if "--all" in rest or "-A" in tokens[1:]:
+            return True
+        return any(token in {"namespace", "ns", "namespaces"} for token in rest[1:])
+    if program == "aws" and len(rest) >= 2 and rest[0] == "s3" and rest[1] in {"rm", "rb"}:
+        if rest[1] == "rb":
+            return True
+        return "--recursive" in rest
+    return False
 
 
 def _is_force_push_command(command: str) -> bool:
