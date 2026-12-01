@@ -38,7 +38,7 @@ def _which_all(name: str) -> str | None:
 @pytest.mark.parametrize("command", [
     "setup", "telemetry", "setup-agent", "doctor", "uninstall", "init", "serve",
     "health", "migrate", "vectorize", "maintenance", "review", "analyze", "dashboard",
-    "qa", "seed", "compare-lessons", "version",
+    "qa", "seed", "compare-lessons", "gate-check", "version",
 ])
 @pytest.mark.parametrize("flag", ["--help", "-h"])
 def test_command_help_does_not_run_setup_or_other_work(command, flag, monkeypatch, tmp_path, capsys):

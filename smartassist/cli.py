@@ -1967,7 +1967,42 @@ COMMAND_HELP = {
         "Comparison drafts are not added to active memory by this command."
     ),
     "version": "Usage: smartassist version\n\nShow the installed SmartAssist version.",
+    "gate-check": (
+        "Usage: smartassist gate-check < hook.json\n\n"
+        "Print the PreToolUse decision for a hook payload on stdin.\n"
+        "The command in the payload is not executed.\n"
+        "An empty object means the gate would allow it."
+    ),
 }
+
+
+def cmd_gate_check():
+    """Print the PreToolUse decision for a hook payload. Does not run the command."""
+    from smartassist.config import get_storage_path
+    from smartassist.gates import build_pretool_hook_output, evaluate_pretool_gate
+
+    try:
+        payload = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        print("Expected a JSON hook payload on stdin.", file=sys.stderr)
+        return 1
+    if not isinstance(payload, dict):
+        print("Expected a JSON object on stdin.", file=sys.stderr)
+        return 1
+    tool_name = str(payload.get("tool_name") or "")
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        tool_input = {}
+    try:
+        storage = get_storage_path()
+    except RuntimeError:
+        storage = None
+    decision = evaluate_pretool_gate(tool_name, tool_input, storage_path=storage)
+    if decision is None:
+        print("{}")
+        return 0
+    print(json.dumps(build_pretool_hook_output(decision)))
+    return 0
 
 
 def main():
@@ -1992,6 +2027,7 @@ def main():
         "version": cmd_version,
         "tool": cmd_tool,
         "sync-jsonl": cmd_sync_jsonl,
+        "gate-check": cmd_gate_check,
     }
 
     if len(sys.argv) >= 2 and sys.argv[1] in ("-V", "--version"):
@@ -2024,6 +2060,7 @@ def main():
         print(f"  {'vectorize':<17} Rebuild the optional vector cache")
         print(f"  {'migrate PATH':<17} Import memory from an older rag-setup installation")
         print(f"  {'telemetry':<17} Manage opt-in usage reporting and exports")
+        print(f"  {'gate-check':<17} Show the PreToolUse decision for a hook JSON payload on stdin")
         print(f"  {'compare-lessons':<17} Compare hook-generated and agent-written lessons")
         print(f"  {'qa':<17} Run deterministic checks and create demo reports")
         print(f"  {'serve':<17} Run the local agent server (stdio; no HTTP endpoint)")
