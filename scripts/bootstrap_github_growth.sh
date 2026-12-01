@@ -36,7 +36,7 @@ TOPICS=(
   "rag"
   "ai-memory"
   "codex"
-  "source-available"
+  "open-source"
 )
 
 LABELS=(
