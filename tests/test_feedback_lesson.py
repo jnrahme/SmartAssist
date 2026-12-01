@@ -486,6 +486,32 @@ class TestReinforceRecentLessons:
         scores = load_lesson_scores()
         assert scores["L001"]["downs"] == 1
 
+    def test_demote_to_floor_persists_when_lesson_has_been_helpful(self, set_data_dir):
+        """Floor boost stays 0 when the lesson is not auto-retired (it has ups)."""
+        save_last_injection([{"id": "L001"}])
+        save_lesson_scores(
+            {
+                "L001": {
+                    "boost": BOOST_FLOOR + DEMOTE_DECREMENT,
+                    "ups": 1,
+                    "downs": 2,
+                    "blocked": False,
+                    "retired": False,
+                    "retired_reason": "",
+                    "retired_at": None,
+                }
+            }
+        )
+
+        results = reinforce_recent_lessons("negative")
+
+        assert results[0][2] == BOOST_FLOOR
+        assert results[0][3] is False
+        reloaded = load_lesson_scores()
+        assert reloaded["L001"]["boost"] == BOOST_FLOOR
+        assert reloaded["L001"]["blocked"] is False
+        assert reloaded["L001"]["ups"] == 1
+
     def test_skips_stale_injection(self, set_data_dir):
         """Returns [] if injection is older than max_age."""
         storage = set_data_dir / "data"

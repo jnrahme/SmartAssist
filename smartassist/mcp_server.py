@@ -53,6 +53,7 @@ from smartassist.lesson_feedback import (
 from smartassist.store import (
     auto_merge_duplicate_lessons_in_store,
     append_feedback_event,
+    coerce_score_float,
     ensure_lesson,
     get_feedback_stats as get_feedback_stats_from_store,
     increment_feedback_metric,
@@ -174,7 +175,7 @@ def _select_auto_merge_plan(
         return (
             int(score_entry.get("ups", 0) or 0),
             int(thompson_entry.get("injection_count", 0) or 0),
-            float(score_entry.get("boost", DEFAULT_BOOST) or DEFAULT_BOOST),
+            coerce_score_float(score_entry.get("boost", DEFAULT_BOOST)),
             mean,
             bool(candidate.get("exact")),
             bool(candidate.get("containment")),

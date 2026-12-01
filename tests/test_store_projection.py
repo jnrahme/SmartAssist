@@ -6,11 +6,35 @@ from unittest.mock import patch
 from smartassist.store import (
     add_lesson,
     append_feedback_event,
+    auto_merge_duplicate_lessons_in_store,
+    coerce_score_float,
     list_search_documents,
     load_last_rag_results,
+    load_lesson_scores_dict,
     save_last_rag_results,
+    save_lesson_scores_dict,
     search_projection_documents,
 )
+
+
+def test_coerce_score_float_keeps_the_zero_floor():
+    assert coerce_score_float(0) == 0.0
+    assert coerce_score_float(0.0) == 0.0
+    assert coerce_score_float(None) == 1.0
+    assert coerce_score_float("") == 1.0
+    assert coerce_score_float(2.5) == 2.5
+
+
+def _score(boost, *, ups, downs):
+    return {
+        "boost": boost,
+        "ups": ups,
+        "downs": downs,
+        "blocked": False,
+        "retired": False,
+        "retired_reason": "",
+        "retired_at": None,
+    }
 
 
 class TestSearchProjectionDocuments:
@@ -63,6 +87,74 @@ class TestSearchProjectionDocuments:
 
         docs = list_search_documents(storage)
         assert {doc["source_type"] for doc in docs} >= {"lesson", "event"}
+
+    def test_zero_boost_is_stored_and_ranks_below_the_default(self, set_data_dir):
+        """A demotion to the floor must stay 0, not snap back to the default 1.0."""
+        storage = set_data_dir / "data"
+        demoted, err = add_lesson(
+            storage,
+            "Regenerate derived schema files before every migration",
+            "testing",
+        )
+        kept, err_kept = add_lesson(
+            storage,
+            "Regenerate derived schema files before every migration run",
+            "testing",
+        )
+        assert err is None and err_kept is None
+
+        save_lesson_scores_dict(
+            storage,
+            {
+                demoted: _score(0.0, ups=2, downs=5),
+                kept: _score(1.0, ups=0, downs=0),
+            },
+        )
+
+        stored = load_lesson_scores_dict(storage)
+        assert stored[demoted]["boost"] == 0.0
+        assert stored[kept]["boost"] == 1.0
+
+        results, _meta = search_projection_documents(
+            storage,
+            "regenerate derived schema files before migration",
+            top_k=5,
+        )
+        by_id = {result["source_id"]: result for result in results}
+        assert by_id[demoted]["boost"] == 0.0
+        assert by_id[kept]["score"] > by_id[demoted]["score"]
+
+    def test_auto_merge_keeps_a_zero_boost_floor(self, set_data_dir):
+        storage = set_data_dir / "data"
+        survivor, err = add_lesson(
+            storage,
+            "Write the migration before editing the generated client",
+            "testing",
+        )
+        duplicate, err_dup = add_lesson(
+            storage,
+            "Write the migration before editing generated clients",
+            "testing",
+        )
+        assert err is None and err_dup is None
+        save_lesson_scores_dict(
+            storage,
+            {
+                survivor: _score(0.0, ups=2, downs=4),
+                duplicate: _score(0.0, ups=1, downs=3),
+            },
+        )
+
+        merged, merge_err = auto_merge_duplicate_lessons_in_store(
+            storage, survivor, [duplicate]
+        )
+
+        assert merge_err is None
+        assert merged == [duplicate]
+        scores = load_lesson_scores_dict(storage)
+        assert scores[survivor]["boost"] == 0.0
+        assert scores[survivor]["ups"] == 3
+        assert scores[survivor]["downs"] == 7
 
 
 class TestLastRagResultsState:
