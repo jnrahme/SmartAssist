@@ -16,6 +16,7 @@ _LOCKFILES = (
     ("pnpm-lock.yaml", "pnpm"),
     ("yarn.lock", "yarn"),
     ("package-lock.json", "npm"),
+    ("bun.lock", "bun"),
     ("bun.lockb", "bun"),
 )
 _MENTIONS = {

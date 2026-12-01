@@ -25,6 +25,8 @@ def pnpm_project(tmp_path):
         ({"package.json": '{"packageManager": "pnpm@9.0.0"}'}, "pnpm"),
         ({"package.json": "{}", "yarn.lock": ""}, "yarn"),
         ({"package.json": "{}", "package-lock.json": "{}"}, "npm"),
+        ({"package.json": "{}", "bun.lock": ""}, "bun"),
+        ({"package.json": "{}", "bun.lockb": ""}, "bun"),
         ({}, None),
     ],
 )
@@ -54,6 +56,15 @@ def test_detect_package_manager(tmp_path, files, expected):
 )
 def test_stale_reason_in_pnpm_project(pnpm_project, lesson, stale):
     assert bool(stale_reason(lesson, pnpm_project)) is stale
+
+
+def test_bun_text_lockfile_marks_other_package_managers_stale(tmp_path):
+    (tmp_path / "package.json").write_text("{}")
+    (tmp_path / "bun.lock").write_text("")
+    detect_package_manager.cache_clear()
+
+    assert stale_reason("Run yarn test", tmp_path)
+    assert stale_reason("Run bun test", tmp_path) is None
 
 
 def test_non_js_project_has_no_package_manager_facts(tmp_path):
