@@ -769,6 +769,16 @@ def create_lesson_from_feedback(user_context, sentiment, reinforcement_results):
         },
     )
 
+    # A second thumbs-down should be able to stop the command in this session,
+    # not only as text at the next SessionStart.
+    if sentiment == "negative":
+        try:
+            from smartassist.boundary_packs import refresh_boundary_pack
+
+            refresh_boundary_pack(storage_path)
+        except Exception:
+            log.exception("Could not promote repeated feedback into a gate rule")
+
     return new_id, lesson_text
 
 
