@@ -3,6 +3,8 @@ import json
 import time
 from unittest.mock import patch
 
+import pytest
+
 from smartassist.store import (
     add_lesson,
     append_feedback_event,
@@ -123,6 +125,35 @@ class TestSearchProjectionDocuments:
         by_id = {result["source_id"]: result for result in results}
         assert by_id[demoted]["boost"] == 0.0
         assert by_id[kept]["score"] > by_id[demoted]["score"]
+
+    def test_search_ranking_uses_the_hook_bounded_boost(self, set_data_dir):
+        """A floor boost still ranks, and a cap cannot triple the lexical score."""
+        from smartassist.hooks.prompt_inject import boost_factor
+
+        storage = set_data_dir / "data"
+        lesson_id, err = add_lesson(
+            storage,
+            "Regenerate derived schema files before every migration",
+            "testing",
+        )
+        assert err is None
+        query = "regenerate derived schema files before migration"
+
+        def score_for(boost):
+            save_lesson_scores_dict(storage, {lesson_id: _score(boost, ups=1, downs=0)})
+            results, _meta = search_projection_documents(storage, query, top_k=5)
+            match = next(result for result in results if result["source_id"] == lesson_id)
+            assert match["boost"] == boost
+            return match["score"]
+
+        neutral = score_for(1.0)
+        floor = score_for(0.0)
+        capped = score_for(3.0)
+
+        assert floor == pytest.approx(neutral * boost_factor(0.0))
+        assert capped == pytest.approx(neutral * boost_factor(3.0))
+        assert floor > 0
+        assert capped < neutral * 3
 
     def test_auto_merge_keeps_a_zero_boost_floor(self, set_data_dir):
         storage = set_data_dir / "data"

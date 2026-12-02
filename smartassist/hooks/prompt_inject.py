@@ -18,6 +18,11 @@ import time
 from math import log
 from datetime import datetime
 
+from smartassist.boost_factor import (
+    BOOST_FACTOR_RANGE,
+    BOOST_INFLUENCE,
+    bounded_boost_factor,
+)
 from smartassist.config import get_storage_path
 from smartassist.redact import redact_text
 from smartassist.lesson_feedback import (
@@ -208,9 +213,8 @@ MAX_INJECTED_LESSONS = 3
 INJECTION_CHAR_BUDGET = 1200
 # Seeded lessons duplicate files the agent already reads (e.g. CLAUDE.md)
 ORIGIN_WEIGHTS = {"seed": 0.6}
-# Feedback re-orders relevant lessons; it must not outweigh relevance itself
-BOOST_INFLUENCE = 0.1
-BOOST_FACTOR_RANGE = (0.8, 1.2)
+# Feedback re-orders relevant lessons; it must not outweigh relevance itself.
+# Search uses the same curve (smartassist.boost_factor).
 # Hybrid retrieval (ADR 0002): cosine + LEXICAL_BONUS * min(lexical, 1) >= threshold
 SEMANTIC_THRESHOLD = 0.60
 LEXICAL_BONUS = 0.15
@@ -280,8 +284,7 @@ def build_idf(lessons):
 
 def boost_factor(boost):
     """Map a stored boost (0..3) to a bounded ranking nudge (0.8..1.2)."""
-    low, high = BOOST_FACTOR_RANGE
-    return min(max(1.0 + BOOST_INFLUENCE * (boost - DEFAULT_BOOST), low), high)
+    return bounded_boost_factor(boost)
 
 
 def current_lessons(storage_path):
