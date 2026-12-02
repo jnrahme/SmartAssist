@@ -10,6 +10,7 @@ from datetime import datetime
 
 from smartassist.boundary_packs import refresh_boundary_pack
 from smartassist.config import get_storage_path
+from smartassist.hook_errors import record_hook_error
 
 
 def capture_session_learning():
@@ -72,6 +73,7 @@ def capture_session_learning():
                 f"{recent} recent lesson(s) carried forward"
             )
         except Exception as pack_exc:
+            record_hook_error("session_end", "boundary_pack", pack_exc)
             print(f"Boundary pack refresh skipped: {pack_exc}")
 
         # Optional vector cache (ADR 0003); detached so quitting never waits on it
@@ -83,6 +85,7 @@ def capture_session_learning():
                 print("Vectorization skipped: could not start background job")
 
     except Exception as e:
+        record_hook_error("session_end", "capture_session_learning", e)
         print(f"# RLHF Note: Could not capture session learning ({str(e)})")
 
 
