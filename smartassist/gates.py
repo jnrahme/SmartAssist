@@ -434,7 +434,145 @@ def _matches_rule(rule: GateRule, tool_input: dict[str, Any], *, project_root: P
     return False
 
 
+_WRAPPERS = {"sudo", "command", "time", "nohup", "env"}
+_SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+_GIT_VALUE_OPTS = {
+    "-C",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--config-env",
+    "--super-prefix",
+    "--exec-path",
+    "-c",
+}
+_GIT_BOOL_OPTS = {
+    "--no-pager",
+    "-P",
+    "--paginate",
+    "--bare",
+    "--literal-pathspecs",
+    "--glob-pathspecs",
+    "--noglob-pathspecs",
+    "--icase-pathspecs",
+    "--no-replace-objects",
+    "--no-optional-locks",
+}
+_GIT_VALUE_WITH_EQUALS = {
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--config-env",
+    "--super-prefix",
+    "--exec-path",
+}
+_ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_SUDO_VALUE_OPTS = {"-u", "-g", "-C", "--user", "--group"}
+_ENV_VALUE_OPTS = {"-u", "-C", "--unset", "--chdir"}
+
+
+def _command_name(token: str) -> str:
+    return Path(token).name.lower()
+
+
+def _strip_leading_assignments(tokens: list[str]) -> list[str]:
+    index = 0
+    while index < len(tokens) and _ENV_ASSIGNMENT.match(tokens[index]):
+        index += 1
+    return tokens[index:]
+
+
+def _drop_flags(tokens: list[str], value_opts: set[str]) -> list[str]:
+    index = 0
+    while index < len(tokens) and tokens[index].startswith("-"):
+        option = tokens[index].split("=", 1)[0]
+        if option in value_opts and "=" not in tokens[index] and index + 1 < len(tokens):
+            index += 2
+            continue
+        index += 1
+    return tokens[index:]
+
+
+def _unwrap_wrappers(tokens: list[str]) -> list[str]:
+    """Drop sudo, env assignments, and similar prefixes. The program is tokens[0]."""
+    tokens = _strip_leading_assignments(list(tokens))
+    while tokens and _command_name(tokens[0]) in _WRAPPERS:
+        name = _command_name(tokens[0])
+        tokens = tokens[1:]
+        if name == "sudo":
+            tokens = _drop_flags(tokens, _SUDO_VALUE_OPTS)
+        elif name == "env":
+            while tokens and (tokens[0].startswith("-") or _ENV_ASSIGNMENT.match(tokens[0])):
+                option = tokens[0].split("=", 1)[0]
+                if option in _ENV_VALUE_OPTS and "=" not in tokens[0] and len(tokens) > 1:
+                    tokens = tokens[2:]
+                else:
+                    tokens = tokens[1:]
+        else:
+            tokens = _drop_flags(tokens, set())
+        tokens = _strip_leading_assignments(tokens)
+    return tokens
+
+
+def _strip_git_globals(tokens: list[str]) -> list[str]:
+    """Remove git's global options so the subcommand is tokens[1].
+
+    ``git -C repo push --force`` is a force push. Matching only tokens[1]
+    let that, and ``git --no-pager push --force``, through.
+    """
+    if not tokens or _command_name(tokens[0]) != "git":
+        return tokens
+    index = 1
+    while index < len(tokens):
+        token = tokens[index]
+        option = token.split("=", 1)[0]
+        if option in _GIT_VALUE_OPTS and "=" not in token and index + 1 < len(tokens):
+            index += 2
+            continue
+        if option in _GIT_VALUE_WITH_EQUALS and "=" in token:
+            index += 1
+            continue
+        if token in _GIT_BOOL_OPTS:
+            index += 1
+            continue
+        break
+    return [tokens[0], *tokens[index:]]
+
+
+def _normalize_command_tokens(tokens: list[str]) -> list[str]:
+    tokens = _strip_git_globals(_unwrap_wrappers(tokens))
+    if not tokens:
+        return []
+    return [_command_name(tokens[0]), *tokens[1:]]
+
+
+def _shell_command_text(tokens: list[str]) -> str | None:
+    """Return the command string passed to ``sh -c`` / ``bash -lc``, if any."""
+    if not tokens or _command_name(tokens[0]) not in _SHELLS:
+        return None
+    index = 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            return None
+        if token == "-c" and index + 1 < len(tokens):
+            return tokens[index + 1]
+        if token.startswith("-") and not token.startswith("--") and "c" in token[1:] and index + 1 < len(tokens):
+            return tokens[index + 1]
+        if token.startswith("-"):
+            index += 1
+            continue
+        return None
+    return None
+
+
 def _iter_command_tokens(command: str) -> list[list[str]]:
+    return _expand_command_tokens(command, depth=0)
+
+
+def _expand_command_tokens(command: str, depth: int) -> list[list[str]]:
+    if depth > 3:
+        return []
     segments = [segment.strip() for segment in SEGMENT_SPLIT_RE.split(command or "") if segment.strip()]
     out: list[list[str]] = []
     for segment in segments:
@@ -442,9 +580,22 @@ def _iter_command_tokens(command: str) -> list[list[str]]:
             tokens = shlex.split(segment, posix=True)
         except ValueError:
             tokens = segment.split()
-        if tokens:
-            out.append(tokens)
+        tokens = _normalize_command_tokens(tokens)
+        if not tokens:
+            continue
+        out.append(tokens)
+        inner = _shell_command_text(tokens)
+        if inner:
+            out.extend(_expand_command_tokens(inner, depth + 1))
     return out
+
+
+def _is_force_push_token(token: str) -> bool:
+    lowered = token.lower()
+    if lowered in {"-f", "--force", "--force-with-lease"} or lowered.startswith("--force"):
+        return True
+    # ``git push origin +branch`` is a force push without --force.
+    return lowered.startswith("+") and lowered != "+"
 
 
 def _is_force_push_command(command: str) -> bool:
@@ -452,10 +603,7 @@ def _is_force_push_command(command: str) -> bool:
         lowered = [token.lower() for token in tokens]
         if len(lowered) < 2 or lowered[0] != "git" or lowered[1] != "push":
             continue
-        if any(
-            token in {"-f", "--force", "--force-with-lease"} or token.startswith("--force-with-lease=")
-            for token in lowered[2:]
-        ):
+        if any(_is_force_push_token(token) for token in lowered[2:]):
             return True
     return False
 
