@@ -63,6 +63,7 @@ from smartassist.store import (
     save_last_rag_results,
     search_projection_documents,
 )
+from smartassist.redact import redact_text
 
 # Suppress noisy logs from dependencies during MCP startup
 logging.getLogger("sentence_transformers").setLevel(logging.WARNING)
@@ -353,7 +354,7 @@ def _log_usage(
         entry = {
             "timestamp": datetime.now().isoformat(),
             "tool": tool,
-            "query": query[:200] if query else "",
+            "query": redact_text(query)[:200] if query else "",
             "results_count": results_count,
             "latency_ms": round(latency_ms, 1),
         }
@@ -418,7 +419,7 @@ def _write_to_live_log(storage, action, message):
             "dashboard": "\033[35m",
             "feedback": "\033[35m",
         }.get(action, "\033[0m")
-        clean_message = " ".join(str(message).split())
+        clean_message = " ".join(str(redact_text(message)).split())
         lines = [
             "",
             f"\033[90m{'=' * 60}\033[0m",
@@ -885,8 +886,8 @@ def apply_feedback_protocol(
     """
     t0 = time.time()
 
-    feedback = feedback.strip() if feedback else ""
-    context = context.strip() if context else ""
+    feedback = redact_text(feedback.strip() if feedback else "")
+    context = redact_text(context.strip() if context else "")
     source_text = context or feedback
     if not source_text:
         return (
@@ -1039,7 +1040,8 @@ def create_lesson(
     intensity = max(1, min(5, intensity))
 
     # ── Quality gate: lesson length ───────────────────────────────────
-    lesson = lesson.strip() if lesson else ""
+    lesson = redact_text(lesson.strip() if lesson else "")
+    context = redact_text(context.strip() if context else "")
     if len(lesson) < 30:
         return f"Lesson too short ({len(lesson)} chars). Must be at least 30 characters. Be specific and actionable."
 
@@ -1161,7 +1163,8 @@ def compare_lesson(
         return f"Invalid sentiment '{sentiment}'. Must be 'positive' or 'negative'."
 
     # ── Quality gate: lesson length ───────────────────────────────────
-    lesson = lesson.strip() if lesson else ""
+    lesson = redact_text(lesson.strip() if lesson else "")
+    context = redact_text(context.strip() if context else "")
     if len(lesson) < 30:
         try:
             storage = _get_storage()

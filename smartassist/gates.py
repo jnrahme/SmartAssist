@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from smartassist.config import get_project_root, get_storage_path, locked_update_json
+from smartassist.redact import redact_text
 
 GateAction = Literal["deny", "ask", "warn"]
 GateMatcher = Literal[
@@ -415,7 +416,9 @@ def write_gate_event(
 ) -> None:
     """Append a human-readable gate event to the live log for monitoring."""
     payload = tool_input if isinstance(tool_input, dict) else {}
-    target = payload.get("command") or payload.get("file_path") or payload.get("path") or ""
+    target = redact_text(
+        payload.get("command") or payload.get("file_path") or payload.get("path") or ""
+    )
     live_log = storage_path / "rag_live.log"
     lines = [
         "",
