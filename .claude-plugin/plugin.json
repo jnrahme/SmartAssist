@@ -1,11 +1,11 @@
 {
   "name": "smartassist",
   "version": "1.1.0-beta.1",
-  "description": "Portable RAG learning system for Claude Code — learns from your coding patterns and injects relevant lessons into context automatically",
+  "description": "Local project memory for Claude Code. Learns from your feedback, brings relevant lessons back, and checks risky commands before they run.",
   "author": {
     "name": "Joey Rahme"
   },
   "repository": "https://github.com/jnrahme/SmartAssist",
-  "homepage": "https://github.com/jnrahme/SmartAssist",
+  "homepage": "https://smartassist-memory.com",
   "keywords": ["claude-code", "claude", "mcp", "rag", "rlhf", "learning"]
 }

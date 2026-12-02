@@ -37,10 +37,18 @@ def render_feedback_protocol() -> str:
     )
 
 
+_PURPOSE = (
+    "SmartAssist is local project memory for this repository. It keeps rules and "
+    "past corrections, then brings the relevant context back on a later task. "
+    "It does not retrain the model.\n\n"
+)
+
+
 def render_codex_agents_md() -> str:
     body = render_feedback_protocol()
     return (
         "# SmartAssist Memory\n\n"
+        f"{_PURPOSE}"
         "If the current workspace exposes SmartAssist MCP tools, use them proactively.\n\n"
         "## Before acting\n\n"
         "- Call `rag_search` before code edits, tests, commits, or architecture decisions that may have project-specific rules.\n"
@@ -54,6 +62,7 @@ def render_opencode_instructions() -> str:
     body = render_feedback_protocol()
     return (
         "# SmartAssist OpenCode Instructions\n\n"
+        f"{_PURPOSE}"
         "Use SmartAssist MCP tools when they are available in this project.\n\n"
         "- Run `rag_search` before code edits, tests, commits, or architecture decisions that may have project-specific conventions.\n"
         "- Use the feedback protocol below whenever the user corrects you or confirms a reusable project pattern.\n\n"
@@ -66,9 +75,10 @@ def render_amp_skill() -> str:
     return (
         "---\n"
         "name: smartassist-memory\n"
-        "description: Project memory that learns from feedback — search lessons, capture corrections, prevent repeated mistakes\n"
+        "description: Local project memory that keeps rules and past corrections, then brings the relevant context back\n"
         "---\n\n"
         "# SmartAssist Memory Skill\n\n"
+        f"{_PURPOSE}"
         "## Before major implementation\n\n"
         "Check for project-specific rules with `rag_search` before code edits, tests, commits, or architecture work.\n\n"
         "## On user feedback\n\n"
@@ -85,6 +95,7 @@ def render_grok_bot_instructions() -> str:
         "Grok Bot agents work from a shell on their box and cannot register a local MCP server,\n"
         "so they call the same SmartAssist tools through the CLI. Run every command from the\n"
         "project root so the project's own memory is used.\n\n"
+        f"{_PURPOSE}"
         "## Before major work\n\n"
         "Search for project rules and past mistakes first:\n\n"
         "```bash\n"
@@ -104,6 +115,7 @@ def render_manual_system_instructions(agent_name: str) -> str:
     body = render_feedback_protocol()
     return (
         f"# SmartAssist Instructions for {agent_name}\n\n"
+        f"{_PURPOSE}"
         "Add the block below to your system instructions or custom instructions for this agent.\n\n"
         "Also keep the SmartAssist tool schema connected so the agent can call `rag_search`, `apply_feedback_protocol`, `merge_lessons`, and the low-level lesson tools.\n\n"
         f"{body}\n"

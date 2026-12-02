@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SmartAssist CLI - Portable RAG learning system for Claude Code.
+SmartAssist CLI - local project memory for coding agents.
 
 Usage:
     smartassist setup         Configure Claude Code (MCP server + hooks + init)
@@ -1852,7 +1852,7 @@ COMMAND_HELP = {
     ),
     "setup-agent": (
         "Usage: smartassist setup-agent <agent>\n\n"
-        "Agents: claude, codex, gemini, chatgpt, amp, opencode, all\n"
+        "Agents: claude, codex, gemini, chatgpt, amp, opencode, grok, all\n"
         "Run from the project you want to use.\n"
         "Claude runs full setup; Codex writes global connection settings and guidance.\n"
         "Amp and OpenCode write project settings. Gemini and ChatGPT prepare manual\n"
@@ -1862,6 +1862,8 @@ COMMAND_HELP = {
     "doctor": (
         "Usage: smartassist doctor [--json]\n\n"
         "Check Claude Code configuration and required commands for this project.\n"
+        "Reports ready, ready with warnings, or needs attention.\n"
+        "Warnings include a later PreToolUse hook that could rewrite an allowed command.\n"
         "Print suggested fixes, or use --json for the machine-readable report.\n"
         "Exit status is 0 when ready and 1 for warnings or missing requirements.\n"
         "This checks saved configuration; it does not test a live agent connection."
@@ -2028,7 +2030,11 @@ def main():
         return cmd_version()
 
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
-        print("SmartAssist: project memory that learns from your feedback\n")
+        print("SmartAssist: local project memory for coding agents\n")
+        print("It keeps the rules and corrections you teach a repository, then")
+        print("brings the relevant context back on a later task. It does not")
+        print("retrain the model. On Claude Code it also checks risky commands")
+        print("before they run, and doctor reports setup warnings.\n")
         print("Usage: smartassist <command> [options]\n")
         print("Start in the project you want SmartAssist to remember:")
         print("  Claude Code:  smartassist setup")
@@ -2041,7 +2047,7 @@ def main():
         )
         print(f"  {'tool':<17} Call a memory tool from the shell (agents without MCP)")
         print(f"  {'sync-jsonl':<17} Sync memory with a git-tracked lessons JSONL file")
-        print(f"  {'doctor':<17} Check Claude Code setup and show fixes [--json]")
+        print(f"  {'doctor':<17} Check Claude Code setup and warnings [--json]")
         print(f"  {'init':<17} Prepare memory for the current project")
         print("\nUse and review memory:")
         print(f"  {'seed':<17} Import CLAUDE.md conventions; --deep analyzes the codebase")

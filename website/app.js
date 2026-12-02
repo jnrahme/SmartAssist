@@ -512,3 +512,71 @@ document.querySelectorAll("[data-copy]").forEach((button) => {
     }
   });
 });
+
+function clearDepth(card) {
+  ["--ry", "--rx", "--sx", "--sy", "--px", "--py"].forEach((name) => {
+    card.style.removeProperty(name);
+  });
+}
+
+function bindDepthCards() {
+  const cards = [...document.querySelectorAll(".depth-card")];
+  cards.forEach((card) => {
+    card.addEventListener(
+      "pointermove",
+      (event) => {
+        if (
+          !finePointer.matches ||
+          reducedMotion.matches ||
+          event.pointerType === "touch" ||
+          document.documentElement.classList.contains("keyboard-input")
+        ) {
+          return;
+        }
+        const bounds = card.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+        const x = Math.max(
+          -0.5,
+          Math.min(0.5, (event.clientX - bounds.left) / bounds.width - 0.5),
+        );
+        const y = Math.max(
+          -0.5,
+          Math.min(0.5, (event.clientY - bounds.top) / bounds.height - 0.5),
+        );
+        card.style.setProperty("--ry", `${(x * 8).toFixed(2)}deg`);
+        card.style.setProperty("--rx", `${(-y * 7).toFixed(2)}deg`);
+        card.style.setProperty("--sx", `${(x * 18).toFixed(1)}px`);
+        card.style.setProperty("--sy", `${(y * 12).toFixed(1)}px`);
+        card.style.setProperty("--px", `${(x * -8).toFixed(1)}px`);
+        card.style.setProperty("--py", `${(y * -6).toFixed(1)}px`);
+      },
+      { passive: true },
+    );
+    card.addEventListener("pointerleave", () => clearDepth(card));
+    card.addEventListener("pointercancel", () => clearDepth(card));
+  });
+  reducedMotion.addEventListener("change", () => {
+    cards.forEach(clearDepth);
+  });
+}
+
+function mountScenes() {
+  const scene = window.SmartAssistScene;
+  if (!scene) return;
+  try {
+    const hero = document.getElementById("hero-orb");
+    const graph = document.getElementById("memory-graph");
+    if (hero) scene.mount(hero, scene.heroSpec());
+    if (graph) scene.mount(graph, scene.memorySpec());
+  } catch (_) {
+    document.querySelectorAll(".scene-canvas").forEach((canvas) => {
+      canvas.hidden = true;
+    });
+    document.querySelectorAll(".scene-fallback").forEach((node) => {
+      node.hidden = false;
+    });
+  }
+}
+
+bindDepthCards();
+mountScenes();

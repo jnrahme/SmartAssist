@@ -1,7 +1,7 @@
 {
   "name": "smartassist-memory",
   "version": "1.1.0-beta.1",
-  "description": "AI memory that learns from developer feedback. Works with Claude Code and Codex.",
+  "description": "Local project memory for coding agents. Learns from feedback and brings the relevant lesson back later. Claude Code is the deepest path today.",
   "author": "Joey Rahme",
   "license": "MIT",
   "homepage": "https://smartassist-memory.com",

@@ -369,6 +369,9 @@ details > summary::-webkit-details-marker { display: none; }
   <div class="callout c-b" style="margin-top:0">
     <svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
     <div>
+      <strong style="color:var(--white)">SmartAssist is local project memory for a coding agent.</strong>
+      It keeps durable rules and real past corrections, then assembles a small working set for the current prompt. It does not retrain the model. On Claude Code, a PreToolUse gate can deny catastrophic shell commands, ask before credential files, pause a command after a thumbs-down, learn ask-before rules from repeated corrections, and redact secret-shaped text before storage. <code>smartassist doctor</code> also warns when a later hook could rewrite an allowed command.
+      <br><br>
       <strong style="color:var(--white)">The goal is selective memory, not infinite memory.</strong>
       SmartAssist is not trying to dump the whole project history into every prompt. It is trying to keep
       <strong style="color:var(--cyan)">durable rules</strong>, keep

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "smartassist"
 version = "1.1.0b1"
-description = "Portable RAG learning system for Claude Code — works on any codebase"
+description = "Local project memory for coding agents. Learns from feedback and brings the relevant lesson back later."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

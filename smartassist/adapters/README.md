@@ -1,5 +1,7 @@
 # SmartAssist Adapters
 
+SmartAssist is local project memory for a coding agent: rules, past corrections, and a later prompt that can see them again. It does not retrain the model. Claude Code is the path with automatic hooks and PreToolUse command guards. The files in this directory are the other agents' setup surfaces.
+
 One SmartAssist server plus agent-specific setup surfaces.
 
 Current status: these adapter files are real, but the package-registry install channels are not published yet. Use the source install from the repo README first, then run the adapter-specific setup commands below. Claude has the strongest runtime validation today; the other agent paths are setup-supported but still need broader end-to-end proof.

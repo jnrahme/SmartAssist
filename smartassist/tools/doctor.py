@@ -340,6 +340,7 @@ def report_to_text(report: dict) -> str:
     lines = [
         "SMARTASSIST DOCTOR",
         "Checks Claude Code setup for this project.",
+        "Status is ready, ready with warnings, or needs attention.",
         f"Project: {report['cwd']}",
         "",
     ]

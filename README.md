@@ -7,8 +7,8 @@
 <h1 align="center">SmartAssist Memory</h1>
 
 <p align="center">
-  <strong>AI memory that learns from developer feedback. Best-validated today on Claude Code, with setup surfaces for other coding agents.</strong><br>
-  <em>Keep useful project rules and the corrections behind them, then bring the right context into a later task.</em>
+  <strong>Local project memory for coding agents.</strong><br>
+  <em>Teach a repository once. SmartAssist keeps the rule and the correction behind it, then brings the relevant context back on a later task. Best validated today on Claude Code.</em>
 </p>
 
 <p align="center">
@@ -122,6 +122,24 @@ top-level `model` and `small_model` strings after setup.
 
 ---
 
+## What it’s for
+
+SmartAssist is made for coding agents working in a real repository. You correct
+the work once — `:)` , `:(`, or a thumbs up or down — and the project keeps a
+reusable lesson instead of losing that preference when the chat ends.
+
+It does four jobs:
+
+1. **Remember** a project rule (semantic memory) and the correction behind it (episodic memory).
+2. **Rank** lessons with per-lesson Thompson sampling, and track category reliability separately.
+3. **Deliver** a small working-memory mix on a later prompt. Claude Code hooks do this automatically. Other agents use their instruction surface and tools such as `rag_search` and `apply_feedback_protocol`.
+4. **Guard Claude Code actions** before a shell command or file edit runs. See [Guards](#guards-on-claude-code).
+
+Search is lexical by default, in the project’s own SQLite store. Optional local
+semantic retrieval uses `BAAI/bge-small-en-v1.5`. LanceDB, when enabled, is a
+derived cache, not a second source of truth. SmartAssist does not retrain the
+model.
+
 ## How It Works
 
 1. **You give feedback** — `:)` or `:(` with context
@@ -193,6 +211,21 @@ Measure retrieval on your own store with
 - **Dual-memory**: MemAlign pattern — project rules (lessons) + past corrections (episodes)
 - **Storage**: SQLite canonical store (smartassist.db) with FTS5 search projection
 
+### Guards on Claude Code
+
+The PreToolUse hook (`smartassist-commit-hook`) runs before Bash, Edit, and Write actions:
+
+| Behavior | What it does |
+|---|---|
+| Catastrophic commands | Denies force-push, `git reset --hard`, forced `git clean`, recursive deletion of `/` or the home directory, `DROP TABLE` from a shell client, and cloud or cluster wipes |
+| Credential files | Asks before credential files and real `.env` edits. Refuses private key material in the tool call |
+| Thumbs-down hold | Asks again before the same command after a thumbs-down, until you say “go ahead” or run `smartassist holds release` |
+| Learned boundaries | Repeated corrections that name a prohibited command can become ask-before rules |
+| Secret redaction | Secret-shaped strings are redacted before lessons, feedback text, and logs are stored |
+| Doctor warnings | `smartassist doctor` reports ready, ready with warnings, or needs attention. It warns when a later PreToolUse hook could rewrite a Bash command the gate already allowed |
+
+Quoted text that only mentions one of those commands is not treated as running it. These guards are part of the Claude Code hook path. Other agents use the memory and feedback tools without this automatic gate.
+
 ### Hook Lifecycle (Claude Code)
 
 | Event | Command | Purpose |
@@ -241,7 +274,9 @@ Works with any LLM: Claude, Codex, Anthropic API, OpenAI API, Ollama (local), or
 ```bash
 smartassist setup              # Full Claude Code setup (MCP + hooks + init)
 smartassist setup-agent <agent> # Register with: claude, codex, gemini, chatgpt, amp, opencode, grok, all
-smartassist doctor             # Audit install readiness
+smartassist doctor             # Audit Claude Code setup, including warnings
+smartassist holds              # List commands paused after a thumbs-down
+smartassist holds release      # Clear those pauses
 smartassist init               # Initialize current project
 smartassist serve              # Start MCP server (stdio)
 smartassist health             # Run health checks

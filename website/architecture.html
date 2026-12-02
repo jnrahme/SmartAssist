@@ -78,9 +78,9 @@
         </div>
         <div class="arch-intro-copy">
           <p>
-            You explain how your project works. SmartAssist keeps the useful
-            lesson and the correction behind it, then finds relevant context for
-            a later task.
+            SmartAssist is local project memory for a coding agent. A correction
+            becomes a project rule plus the history behind it, then the relevant
+            part is available on a later task in the same repository.
           </p>
           <a href="#walkthrough" class="text-link"
             >Follow one correction <span aria-hidden="true">+</span></a
@@ -459,12 +459,34 @@
             <h3>Other agents use their native surfaces.</h3>
             <p>
               Codex uses MCP tools and global agent instructions, with setup and
-              targeted validation in this repository. Gemini, ChatGPT, Amp, and
-              OpenCode have adapters for the shared feedback workflow.
+              targeted validation in this repository. Gemini, ChatGPT, Amp,
+              OpenCode, and Grok Bot have adapters for the shared feedback
+              workflow. Grok Bot calls the same tools through
+              <code>smartassist tool</code>.
             </p>
             <p class="arch-technical-note">
               Claude Code has the deepest validation. The other adapters still
               need broader runtime validation.
+            </p>
+          </article>
+          <article class="arch-guard depth-card">
+            <h3>Claude Code checks the command before it runs.</h3>
+            <p>
+              The PreToolUse hook denies force-push, <code>git reset --hard</code>,
+              forced <code>git clean</code>, recursive deletion of <code>/</code>
+              or the home directory, <code>DROP TABLE</code>, and cloud or
+              cluster wipes. It asks before credential files, refuses private
+              key material, and pauses a command after a thumbs-down until you
+              say “go ahead” or run <code>smartassist holds release</code>.
+              Repeated corrections that name a prohibited command can become
+              ask-before rules. Secret-shaped text is redacted before it is
+              stored or logged.
+            </p>
+            <p class="arch-technical-note">
+              <code>smartassist doctor</code> reports ready, ready with
+              warnings, or needs attention, including a warning when a later
+              PreToolUse hook could rewrite a command the gate already allowed.
+              These checks are part of the Claude Code hook path.
             </p>
           </article>
         </div>

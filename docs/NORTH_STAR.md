@@ -4,6 +4,17 @@
 > lessons from your code and corrections, and puts the right one in front of the
 > agent at the moment it matters — so the same mistake is never made twice.**
 
+SmartAssist is local project memory for a coding agent in one repository. It
+keeps durable rules and the corrections behind them, ranks them from feedback,
+and assembles a small working set for the current prompt. It does not retrain
+the model.
+
+On Claude Code it also denies catastrophic shell commands, asks before
+credential files and after a thumbs-down, redacts secret-shaped text before
+storage, turns repeated command corrections into ask-before gates, and warns in
+`smartassist doctor` when a later PreToolUse hook could rewrite an allowed
+command.
+
 ## What "working as intended" means
 
 | Principle | Concretely |
