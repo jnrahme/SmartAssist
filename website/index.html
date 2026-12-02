@@ -8,7 +8,7 @@
       name="description"
       content="Turn developer feedback into useful project memory. SmartAssist helps coding agents carry your rules and past corrections into the next session."
     />
-    <meta name="theme-color" content="#f9fbff" />
+    <meta name="theme-color" content="#05050a" />
     <meta
       property="og:title"
       content="SmartAssist — Teach it once. Build on it."
@@ -24,10 +24,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
+    <script>
+      document.documentElement.classList.add("js-enabled");
+    </script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -83,7 +86,9 @@
             <span class="small-mark" aria-hidden="true">↳</span> A memory for
             the way you build
           </p>
-          <h1 id="hero-title">Teach it once.<br />Build on it.</h1>
+          <h1 id="hero-title">
+            Teach it once.<br /><span class="gradient-text">Build on it.</span>
+          </h1>
           <p class="hero-description">
             Your best feedback shouldn’t disappear with the chat. Give your
             coding agent project memory that learns from the way you work.
@@ -96,7 +101,8 @@
             >
           </div>
           <p class="hero-footnote">
-            Runs locally. Project by project. Yours to inspect.
+            <span>Runs locally</span><span>Project by project</span
+            ><span>Yours to inspect</span>
           </p>
         </div>
         <div
@@ -215,9 +221,17 @@
       </section>
       <section class="agent-strip shell" aria-label="Agent setup support">
         <p>Your tools.<br /><strong>A shared memory.</strong></p>
-        <div class="agent-names">
-          <span>Claude Code</span><span>Codex</span><span>Gemini</span
-          ><span>ChatGPT</span><span>Amp</span><span>OpenCode</span>
+        <div class="agent-marquee">
+          <div class="agent-marquee-track">
+            <div class="agent-names">
+              <span>Claude Code</span><span>Codex</span><span>Gemini</span
+              ><span>ChatGPT</span><span>Amp</span><span>OpenCode</span>
+            </div>
+            <div class="agent-names" aria-hidden="true">
+              <span>Claude Code</span><span>Codex</span><span>Gemini</span
+              ><span>ChatGPT</span><span>Amp</span><span>OpenCode</span>
+            </div>
+          </div>
         </div>
         <a href="#agent-support">See support details</a>
       </section>

@@ -2,6 +2,39 @@
 
 // Enhance the readable static page; all install instructions remain visible without JS.
 document.documentElement.classList.add("js-enabled");
+const siteHeader = document.querySelector(".site-header");
+function syncHeader() {
+  siteHeader.classList.toggle("is-scrolled", window.scrollY > 8);
+}
+syncHeader();
+window.addEventListener("scroll", syncHeader, { passive: true });
+
+const revealQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+if (!revealQuery.matches && "IntersectionObserver" in window) {
+  const revealNodes = document.querySelectorAll(
+    ".section, .agent-strip, .closing-section, .site-footer",
+  );
+  const revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-in");
+        revealObserver.unobserve(entry.target);
+      });
+    },
+    { threshold: 0.14, rootMargin: "0px 0px -8% 0px" },
+  );
+  revealNodes.forEach((node) => {
+    node.classList.add("reveal");
+    const rect = node.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 0.92 && rect.bottom > 0) {
+      node.classList.add("is-in");
+    } else {
+      revealObserver.observe(node);
+    }
+  });
+}
+
 const menuButton = document.querySelector(".menu-toggle");
 const mainNav = document.querySelector("#main-nav");
 function closeMenu() {

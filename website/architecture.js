@@ -158,6 +158,31 @@
   selectStep(0, { announce: false });
   page.classList.add("arch-enhanced");
   document.documentElement.classList.add("js-enabled");
+  const header = document.querySelector(".site-header");
+  const syncHeader = () =>
+    header.classList.toggle("is-scrolled", window.scrollY > 8);
+  syncHeader();
+  window.addEventListener("scroll", syncHeader, { passive: true });
+  if (!reduceMotion.matches && "IntersectionObserver" in window) {
+    const nodes = document.querySelectorAll(".section, .arch-intro, .arch-closing");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-in");
+          observer.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+    );
+    nodes.forEach((node) => {
+      node.classList.add("reveal");
+      const rect = node.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.92 && rect.bottom > 0) {
+        node.classList.add("is-in");
+      } else observer.observe(node);
+    });
+  }
   [
     menu,
     tablist,
