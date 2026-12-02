@@ -341,6 +341,20 @@ def handle_pre_tool_use(hook_input: dict) -> None:
         return
 
     if tool_name == "Bash":
+        command = ""
+        if isinstance(tool_input, dict):
+            command = str(tool_input.get("command") or "")
+        if command:
+            try:
+                from smartassist.holds import record_recent_command
+
+                record_recent_command(
+                    get_storage_path(),
+                    command,
+                    session_id=str(hook_input.get("session_id") or ""),
+                )
+            except Exception:
+                pass
         capture_commit_lessons(verbose=False)
 
 

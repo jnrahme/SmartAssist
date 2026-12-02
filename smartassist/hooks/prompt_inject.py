@@ -822,6 +822,30 @@ def _format_episode(ep, seen_lessons, sanitize):
     return f"[{cat}] {lesson}"
 
 
+def _release_holds_if_asked(user_message: str) -> int:
+    from smartassist.holds import is_release_message, release_holds
+
+    if not is_release_message(user_message or ""):
+        return 0
+    try:
+        return release_holds(get_storage_path())
+    except Exception:
+        return 0
+
+
+def _place_command_hold(session_id: str, reason: str) -> dict | None:
+    from smartassist.holds import place_hold_from_recent
+
+    try:
+        return place_hold_from_recent(
+            get_storage_path(),
+            reason=reason or "",
+            session_id=session_id or "",
+        )
+    except Exception:
+        return None
+
+
 def main():
     try:
         hook_input = json.load(sys.stdin)
@@ -829,6 +853,7 @@ def main():
         return
 
     user_message = hook_input.get("prompt", "")
+    released_holds = _release_holds_if_asked(user_message)
 
     # ── Check for feedback signals before length filter ──────────────
     sentiment, user_context = (
@@ -923,6 +948,14 @@ def main():
             reinforcement_results,
             created_lesson=(created_id, created_lesson),
         )
+        if sentiment == "negative":
+            placed = _place_command_hold(session_id, user_context)
+            if placed:
+                shown = placed.get("command") or placed.get("signature")
+                context += (
+                    f"\n\nCommand hold: `{shown}` will ask before it runs again. "
+                    'Say "go ahead" or run `smartassist holds release` to clear it.'
+                )
         output = {
             "hookSpecificOutput": {
                 "hookEventName": "UserPromptSubmit",
@@ -933,6 +966,16 @@ def main():
         return
 
     if not user_message or len(user_message.strip()) < 12:
+        if released_holds:
+            print(json.dumps({
+                "hookSpecificOutput": {
+                    "hookEventName": "UserPromptSubmit",
+                    "additionalContext": (
+                        f"SmartAssist released {released_holds} command hold(s). "
+                        "The paused command can run again."
+                    ),
+                }
+            }))
         return
 
     lower = user_message.lower().strip()

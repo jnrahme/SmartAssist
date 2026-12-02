@@ -353,9 +353,37 @@ def evaluate_pretool_gate(
                 severity=rule.severity,
             )
 
+    if storage is not None and normalized_tool == "Bash":
+        hold_decision = _hold_decision(storage, str(payload.get("command") or ""))
+        if hold_decision is not None:
+            record_gate_stat(storage, hold_decision.gate_id, hold_decision.action)
+            write_gate_event(storage, hold_decision, normalized_tool, payload)
+            return hold_decision
+
     if storage is not None:
         record_gate_pass(storage)
     return None
+
+
+def _hold_decision(storage: Path, command: str) -> GateDecision | None:
+    """Ask before a command the person just rejected. Hard rules already returned."""
+    if not command.strip():
+        return None
+    from smartassist.holds import matching_hold
+
+    hold = matching_hold(storage, command)
+    if hold is None:
+        return None
+    reason = str(hold.get("reason") or "the last thumbs-down").strip()
+    return GateDecision(
+        gate_id="ask-thumbs-down-hold",
+        action="ask",
+        message=(
+            f"This command is paused after a thumbs-down ({reason}). "
+            'Say "go ahead" or run `smartassist holds release` to clear it.'
+        ),
+        severity="high",
+    )
 
 
 def build_pretool_hook_output(decision: GateDecision) -> dict[str, Any]:

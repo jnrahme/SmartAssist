@@ -1961,6 +1961,11 @@ COMMAND_HELP = {
         "  serve-collector [--db PATH] [--host HOST] [--port PORT]\n"
         "                             Run the telemetry collector HTTP service"
     ),
+    "holds": (
+        "Usage: smartassist holds [release]\n\n"
+        "List shell commands paused after a thumbs-down in this project.\n"
+        "smartassist holds release clears them. Saying \"go ahead\" in the agent does too."
+    ),
     "compare-lessons": (
         "Usage: smartassist compare-lessons\n\n"
         "Read logged comparisons of hook-generated and agent-written lesson drafts.\n"
@@ -1968,6 +1973,30 @@ COMMAND_HELP = {
     ),
     "version": "Usage: smartassist version\n\nShow the installed SmartAssist version.",
 }
+
+
+def cmd_holds():
+    """List or clear commands paused after a thumbs-down."""
+    from smartassist.config import get_storage_path
+    from smartassist.holds import list_holds, release_holds
+
+    try:
+        storage = get_storage_path()
+    except RuntimeError as exc:
+        print(exc)
+        return 1
+    if len(sys.argv) >= 3 and sys.argv[2] == "release":
+        removed = release_holds(storage)
+        print(f"Released {removed} command hold(s).")
+        return 0
+    holds = list_holds(storage)
+    if not holds:
+        print("No command holds.")
+        return 0
+    for hold in holds:
+        print(f"  held: {hold.get('command') or hold.get('signature')}")
+    print("Clear them with: smartassist holds release")
+    return 0
 
 
 def main():
@@ -1992,6 +2021,7 @@ def main():
         "version": cmd_version,
         "tool": cmd_tool,
         "sync-jsonl": cmd_sync_jsonl,
+        "holds": cmd_holds,
     }
 
     if len(sys.argv) >= 2 and sys.argv[1] in ("-V", "--version"):
@@ -2024,6 +2054,7 @@ def main():
         print(f"  {'vectorize':<17} Rebuild the optional vector cache")
         print(f"  {'migrate PATH':<17} Import memory from an older rag-setup installation")
         print(f"  {'telemetry':<17} Manage opt-in usage reporting and exports")
+        print(f"  {'holds':<17} List commands paused after a thumbs-down; 'holds release' clears them")
         print(f"  {'compare-lessons':<17} Compare hook-generated and agent-written lessons")
         print(f"  {'qa':<17} Run deterministic checks and create demo reports")
         print(f"  {'serve':<17} Run the local agent server (stdio; no HTTP endpoint)")
