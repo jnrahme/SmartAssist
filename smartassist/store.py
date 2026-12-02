@@ -26,6 +26,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable
 
+from smartassist.boost_factor import bounded_boost_factor
 from smartassist.config import atomic_write_json, get_storage_path
 from smartassist.redact import redact_mapping, redact_text
 
@@ -2292,7 +2293,8 @@ def search_projection_documents(
         relevance = lexical_score / (max(1, len(expanded)) * 1.5)
         boost = coerce_score_float(row["boost"])
         source_weight = 1.15 if str(row["source_type"]) == "lesson" else 1.0
-        relevance *= boost * source_weight
+        # Same curve as the hook. The raw boost is still returned below.
+        relevance *= bounded_boost_factor(boost) * source_weight
 
         scored.append(
             {
