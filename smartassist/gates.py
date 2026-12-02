@@ -340,6 +340,13 @@ def evaluate_pretool_gate(
     storage = _resolve_storage_path(storage_path)
     rules = [*DEFAULT_RULES, *load_prevention_rules(storage)]
 
+    credential = _credential_decision(normalized_tool, payload)
+    if credential is not None:
+        if storage is not None:
+            record_gate_stat(storage, credential.gate_id, credential.action)
+            write_gate_event(storage, credential, normalized_tool, payload)
+        return credential
+
     for rule in rules:
         if normalized_tool not in rule.tool_names:
             continue
@@ -824,6 +831,103 @@ def _extract_restore_paths(tokens: list[str]) -> list[str]:
         paths.append(token)
         i += 1
     return paths
+
+
+_PRIVATE_KEY_HEADER = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
+_CREDENTIAL_NAMES = {
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
+    ".pgpass",
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    "credentials",
+    "credentials.json",
+    "service-account.json",
+    "serviceaccount.json",
+    "kubeconfig",
+}
+_CREDENTIAL_SUFFIXES = (".pem", ".p12", ".pfx")
+_CREDENTIAL_IN_COMMAND = re.compile(
+    r"(?i)(?:^|[\s'\"=])(?:~/?|/|\./|\.\./)?(?:[\w.@+-]+/)*("
+    r"\.npmrc|\.pypirc|\.netrc|\.pgpass|"
+    r"id_rsa|id_dsa|id_ecdsa|id_ed25519|"
+    r"credentials\.json|service-account\.json|kubeconfig|"
+    r"\.aws/(?:credentials|config)|\.kube/config|"
+    r"[\w.-]+\.(?:pem|p12|pfx)"
+    r")(?=$|[\s'\"])"
+)
+
+
+def _iter_payload_strings(value: Any) -> list[str]:
+    found: list[str] = []
+    if isinstance(value, str):
+        found.append(value)
+    elif isinstance(value, dict):
+        for item in value.values():
+            found.extend(_iter_payload_strings(item))
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(_iter_payload_strings(item))
+    return found
+
+
+def _path_is_credential(path_str: str) -> bool:
+    if not path_str or _is_sensitive_env_path(path_str):
+        return False
+    path = Path(path_str)
+    name = path.name.lower()
+    if name.endswith(".pub"):
+        return False
+    if name in _CREDENTIAL_NAMES or name.endswith(_CREDENTIAL_SUFFIXES):
+        return True
+    parts = {part.lower() for part in path.parts}
+    if name in {"credentials", "config"} and ".aws" in parts:
+        return True
+    if name == "config" and ".kube" in parts:
+        return True
+    if ".ssh" in parts and name.startswith("id_"):
+        return True
+    return False
+
+
+def _command_references_credential(command: str) -> bool:
+    if not command:
+        return False
+    return _CREDENTIAL_IN_COMMAND.search(command) is not None
+
+
+def _credential_decision(tool_name: str, payload: dict[str, Any]) -> GateDecision | None:
+    """Ask before credential files, and refuse private key material.
+
+    .env is left to the existing env rules. A private key header is denied
+    even inside .env, because that is the key itself and not just the file.
+    """
+    if tool_name not in {"Bash", "Edit", "Write", "NotebookEdit", "MultiEdit"}:
+        return None
+    text = "\n".join(_iter_payload_strings(payload))
+    if _PRIVATE_KEY_HEADER.search(text):
+        return GateDecision(
+            gate_id="deny-private-key-material",
+            action="deny",
+            message=(
+                "Refusing to pass private key material through the agent. "
+                "Write keys outside the tool call."
+            ),
+            severity="critical",
+        )
+    path = str(payload.get("file_path") or payload.get("path") or "")
+    command = str(payload.get("command") or "") if isinstance(payload.get("command"), str) else ""
+    if _path_is_credential(path) or _command_references_credential(command):
+        return GateDecision(
+            gate_id="ask-credential-file",
+            action="ask",
+            message="This touches a credential file. Confirm before reading or writing it.",
+            severity="high",
+        )
+    return None
 
 
 def _is_sensitive_env_path(path_str: str) -> bool:
