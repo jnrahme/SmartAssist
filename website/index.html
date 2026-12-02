@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SmartAssist — A memory for the way you build</title>
+    <title>SmartAssist — Project memory for coding agents</title>
     <meta
       name="description"
-      content="Turn developer feedback into useful project memory. SmartAssist helps coding agents carry your rules and past corrections into the next session."
+      content="SmartAssist is local project memory for coding agents. Teach a repository once. The rule, the correction behind it, and the relevant context come back on a later task."
     />
     <meta name="theme-color" content="#05050a" />
     <meta
@@ -15,7 +15,7 @@
     />
     <meta
       property="og:description"
-      content="A memory for the way you build. Turn feedback into project rules and context your coding agent can use again."
+      content="Local project memory for coding agents. Correct the work once, and the useful context comes back in the same repository."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://smartassist-memory.com/" />
@@ -31,6 +31,7 @@
     <script>
       document.documentElement.classList.add("js-enabled");
     </script>
+    <script src="scene.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -90,19 +91,21 @@
             Teach it once.<br /><span class="gradient-text">Build on it.</span>
           </h1>
           <p class="hero-description">
-            Your best feedback shouldn’t disappear with the chat. Give your
-            coding agent project memory that learns from the way you work.
+            SmartAssist is local project memory for coding agents. Correct the
+            work once, with “:)”, “:(”, or a thumbs up or down, and the rule
+            plus the reason come back on a later task in the same repository.
           </p>
           <div class="hero-actions">
             <a href="#install" class="button">Give your agent a memory</a
+            ><a href="#purpose" class="text-link">What it’s made for</a
             ><a href="#how-it-works" class="text-link"
               ><span class="play-icon" aria-hidden="true">▷</span> See the
               learning loop</a
             >
           </div>
           <p class="hero-footnote">
-            <span>Runs locally</span><span>Project by project</span
-            ><span>Yours to inspect</span>
+            <span>Runs locally</span><span>One project at a time</span
+            ><span>Does not retrain the model</span>
           </p>
         </div>
         <div
@@ -110,6 +113,22 @@
           role="group"
           aria-label="Illustrative project memory. Choose an example below."
         >
+          <div class="hero-stage scene-stage">
+            <canvas
+              id="hero-orb"
+              class="scene-canvas"
+              hidden
+              aria-hidden="true"
+            ></canvas>
+            <div class="scene-fallback" id="hero-orb-fallback" aria-hidden="true">
+              <span class="orb-ring ring-a"></span>
+              <span class="orb-ring ring-b"></span>
+              <span class="orb-core"></span>
+              <span class="orb-dot dot-a"></span>
+              <span class="orb-dot dot-b"></span>
+              <span class="orb-dot dot-c"></span>
+              <span class="orb-dot dot-d"></span>
+            </div>
           <div
             class="memory-example"
             id="hero-example"
@@ -178,6 +197,7 @@
               >
             </div>
           </div>
+          </div>
           <div
             class="scenario-picker"
             role="tablist"
@@ -225,15 +245,98 @@
           <div class="agent-marquee-track">
             <div class="agent-names">
               <span>Claude Code</span><span>Codex</span><span>Gemini</span
-              ><span>ChatGPT</span><span>Amp</span><span>OpenCode</span>
+              ><span>ChatGPT</span><span>Amp</span><span>OpenCode</span
+              ><span>Grok Bot</span>
             </div>
             <div class="agent-names" aria-hidden="true">
               <span>Claude Code</span><span>Codex</span><span>Gemini</span
-              ><span>ChatGPT</span><span>Amp</span><span>OpenCode</span>
+              ><span>ChatGPT</span><span>Amp</span><span>OpenCode</span
+              ><span>Grok Bot</span>
             </div>
           </div>
         </div>
         <a href="#agent-support">See support details</a>
+      </section>
+
+      <section
+        class="section shell purpose-section"
+        id="purpose"
+        aria-labelledby="purpose-title"
+      >
+        <div class="section-intro">
+          <div>
+            <p class="section-context">What SmartAssist is made for</p>
+            <h2 id="purpose-title">
+              Teach a repository.<br />Keep the lesson.
+            </h2>
+          </div>
+          <p>
+            SmartAssist is for coding agents working inside a real project. You
+            state a preference once. The repository keeps the rule and the
+            correction behind it, then offers the relevant context on a later
+            task. Feedback changes lesson ranking. It does not change the
+            model’s weights.
+          </p>
+        </div>
+        <ol class="purpose-grid">
+          <li class="purpose-card depth-card">
+            <span class="purpose-index">01</span>
+            <h3>Keep the correction.</h3>
+            <p>
+              “:)”, “:(”, and thumbs up or down are the signal. Claude Code
+              hooks can store a lesson during the session. Other agents use the
+              feedback protocol to reinforce, merge, or create one.
+            </p>
+          </li>
+          <li class="purpose-card depth-card">
+            <span class="purpose-index">02</span>
+            <h3>Remember the rule and the reason.</h3>
+            <p>
+              Semantic memory holds durable project rules. Episodic memory holds
+              the past correction. Working memory is the small mix assembled for
+              the current prompt.
+            </p>
+          </li>
+          <li class="purpose-card depth-card">
+            <span class="purpose-index">03</span>
+            <h3>Rank what actually helped.</h3>
+            <p>
+              Per-lesson Thompson sampling raises lessons that earn positive
+              feedback. A separate category loop tracks reliability in areas
+              such as testing and code changes.
+            </p>
+          </li>
+          <li class="purpose-card depth-card">
+            <span class="purpose-index">04</span>
+            <h3>Leave it in the repository.</h3>
+            <p>
+              Each project has its own SQLite store. Search is lexical by
+              default. Optional local semantic retrieval uses the
+              bge-small-en-v1.5 model. LanceDB, when enabled, is only a derived
+              cache.
+            </p>
+          </li>
+          <li class="purpose-card depth-card">
+            <span class="purpose-index">05</span>
+            <h3>Hold the risky command.</h3>
+            <p>
+              On Claude Code, a PreToolUse gate denies catastrophic shell
+              commands, asks before credential files, refuses private key
+              material, and pauses a command after a thumbs-down. Repeated
+              corrections can become ask-before rules. Secret-shaped text is
+              redacted before it is stored.
+            </p>
+          </li>
+          <li class="purpose-card depth-card">
+            <span class="purpose-index">06</span>
+            <h3>See whether setup is healthy.</h3>
+            <p>
+              Doctor reports ready, ready with warnings, or needs attention. It
+              warns when a later PreToolUse hook could rewrite a Bash command
+              the gate already allowed.
+            </p>
+          </li>
+        </ol>
       </section>
 
       <section
@@ -378,7 +481,31 @@ Context     project design system</code></pre>
             >
           </div>
           <div class="memory-pair">
-            <article class="memory-record record-rule">
+            <figure class="graph-panel depth-card scene-stage">
+              <canvas
+                id="memory-graph"
+                class="scene-canvas"
+                hidden
+                aria-hidden="true"
+              ></canvas>
+              <div
+                class="scene-fallback graph-fallback"
+                id="memory-graph-fallback"
+                aria-hidden="true"
+              >
+                <span class="orb-ring ring-a"></span>
+                <span class="orb-ring ring-b"></span>
+                <span class="orb-core"></span>
+                <span class="orb-dot dot-a"></span>
+                <span class="orb-dot dot-b"></span>
+                <span class="orb-dot dot-c"></span>
+              </div>
+              <figcaption>
+                Example connections only. Rules, past corrections, and the
+                working set for a task. This page does not read your project.
+              </figcaption>
+            </figure>
+            <article class="memory-record record-rule depth-card">
               <div class="record-header">
                 <span class="record-icon" aria-hidden="true">≡</span
                 ><span>Semantic memory</span>
@@ -392,7 +519,7 @@ Context     project design system</code></pre>
                 “Use semantic color tokens from the theme.”
               </blockquote>
             </article>
-            <article class="memory-record record-history">
+            <article class="memory-record record-history depth-card">
               <div class="record-header">
                 <span class="record-icon" aria-hidden="true">↶</span
                 ><span>Episodic memory</span>
@@ -406,7 +533,7 @@ Context     project design system</code></pre>
                 correction.”
               </blockquote>
             </article>
-            <div class="working-memory">
+            <div class="working-memory depth-card">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
                   d="M5 4v8a5 5 0 0 0 5 5h9M19 4v8a5 5 0 0 1-5 5H5M12 17v4"
@@ -432,7 +559,7 @@ Context     project design system</code></pre>
           </h2>
         </div>
         <div class="principle-list">
-          <article>
+          <article class="depth-card">
             <span class="principle-icon" aria-hidden="true"
               ><svg viewBox="0 0 32 32" fill="none">
                 <path d="M5 24V13m11 11V6m11 18V16M2 28h28" />
@@ -449,7 +576,7 @@ Context     project design system</code></pre>
               </p>
             </div>
           </article>
-          <article>
+          <article class="depth-card">
             <span class="principle-icon" aria-hidden="true"
               ><svg viewBox="0 0 32 32" fill="none">
                 <path d="M4 9h9l3 4h12v14H4V9Z" />
@@ -464,7 +591,7 @@ Context     project design system</code></pre>
               </p>
             </div>
           </article>
-          <article>
+          <article class="depth-card">
             <span class="principle-icon" aria-hidden="true"
               ><svg viewBox="0 0 32 32" fill="none">
                 <circle cx="14" cy="14" r="9" />
@@ -841,15 +968,17 @@ Context     project design system</code></pre>
           </p>
         </div>
         <div class="support-list">
-          <article>
+          <article class="depth-card">
             <h3>Claude Code</h3>
             <span class="support-tag">Deepest validation</span>
             <p>
-              Automatic memory injection on every prompt, five lifecycle hooks,
-              and MCP tools.
+              Automatic memory on every prompt, five lifecycle hooks, and MCP
+              tools. The PreToolUse hook denies catastrophic shell commands,
+              asks before credential files, and pauses a command after a
+              thumbs-down.
             </p>
           </article>
-          <article>
+          <article class="depth-card">
             <h3>Codex</h3>
             <span class="support-tag">Setup + targeted validation</span>
             <p>
@@ -857,8 +986,8 @@ Context     project design system</code></pre>
               automatic prompt hooks.
             </p>
           </article>
-          <article>
-            <h3>Gemini, ChatGPT, Amp, OpenCode</h3>
+          <article class="depth-card">
+            <h3>Gemini, ChatGPT, Amp, OpenCode, Grok Bot</h3>
             <span class="support-tag tag-muted">Adapters available</span>
             <p>
               Native setup surfaces and the shared feedback protocol. Broader
@@ -871,6 +1000,20 @@ Context     project design system</code></pre>
       <section class="section shell faq-section" aria-labelledby="faq-title">
         <h2 id="faq-title">A few good questions.</h2>
         <div class="faq-list">
+          <details>
+            <summary>What commands does it stop?</summary>
+            <p>
+              On Claude Code, the PreToolUse hook denies force-push,
+              <code>git reset --hard</code>, forced <code>git clean</code>,
+              recursive deletion of <code>/</code> or the home directory,
+              <code>DROP TABLE</code> from a shell client, and commands that
+              can wipe cloud or cluster resources. It asks before credential
+              files and before a command you just rejected with a thumbs-down.
+              It refuses to pass private key material through the tool call.
+              Quoted echoes of those commands are not treated as the command
+              itself. Other agents do not get this hook automatically.
+            </p>
+          </details>
           <details>
             <summary>Does this retrain the AI model?</summary>
             <p>

@@ -17,7 +17,7 @@ EXPECTED_HOOKS = {
 HOOK_LABELS = {
     "UserPromptSubmit": "Find relevant memories when you send a prompt",
     "SessionStart": "Load project guidance when a session starts",
-    "PreToolUse": "Check project rules before edits and commits",
+    "PreToolUse": "Check risky commands before they run",
     "PostToolUse": "Show lessons returned by memory search",
     "SessionEnd": "Save session history when a session ends",
 }

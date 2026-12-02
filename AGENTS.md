@@ -165,6 +165,20 @@ That skill is the project-specific architect guide for this area. It separates t
 
 ## Progress Log
 
+### [2026-12-02] Session 10 — Marketing site 3D pass and product-copy alignment
+
+**Completed:**
+
+- Refined the dark violet marketing site with a canvas memory orb in the hero, hover depth on feature cards, and a rotating lesson graph
+- Stated what SmartAssist is for on the site, README, docs, CLI help, doctor text, plugin description, and npm package README
+- Kept the scenes on canvas 2D so they still draw without WebGL, and kept a static fallback for reduced motion
+
+**Remaining:**
+
+- Gate satisfaction / temporary evidence flow on top of the V1 gate engine
+- PyPI publish + verification against the published package
+- External-user validation on a machine outside this development environment
+
 ### [2026-04-03] Session 9 — SQLite-backed QA automation and live demo harness implemented and verified
 
 **Completed:**

@@ -193,4 +193,143 @@
   });
   updateMotionPreference();
   sizeMemoryLayers();
+
+  let sceneYaw = 0;
+  let scenePitch = 0;
+  let sceneFrame = 0;
+  let sceneVisible = true;
+  let pointerSteers = false;
+  const narrowScene = window.matchMedia("(max-width: 760px)");
+
+  function paintDeck() {
+    if (reduceMotion.matches) {
+      deck.style.removeProperty("--arch-yaw");
+      deck.style.removeProperty("--arch-pitch");
+      return;
+    }
+    deck.style.setProperty("--arch-yaw", `${sceneYaw.toFixed(2)}deg`);
+    deck.style.setProperty("--arch-pitch", `${scenePitch.toFixed(2)}deg`);
+  }
+
+  function stopScene() {
+    if (sceneFrame) cancelAnimationFrame(sceneFrame);
+    sceneFrame = 0;
+  }
+
+  function sceneTick(now) {
+    sceneFrame = 0;
+    if (reduceMotion.matches || document.hidden || !sceneVisible || narrowScene.matches) {
+      return;
+    }
+    if (!pointerSteers) {
+      sceneYaw = Math.sin(now / 2200) * 6;
+      scenePitch = Math.sin(now / 3100) * 3;
+      paintDeck();
+    }
+    sceneFrame = requestAnimationFrame(sceneTick);
+  }
+
+  function startScene() {
+    if (
+      sceneFrame ||
+      reduceMotion.matches ||
+      narrowScene.matches ||
+      document.hidden ||
+      !sceneVisible
+    ) {
+      return;
+    }
+    sceneFrame = requestAnimationFrame(sceneTick);
+  }
+
+  if ("IntersectionObserver" in window) {
+    const sceneObserver = new IntersectionObserver(
+      (entries) => {
+        sceneVisible = entries.some((entry) => entry.isIntersecting);
+        if (sceneVisible) startScene();
+        else stopScene();
+      },
+      { threshold: 0.12 },
+    );
+    sceneObserver.observe(scene);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopScene();
+    else startScene();
+  });
+  function settleScene() {
+    pointerSteers = false;
+    if (reduceMotion.matches || narrowScene.matches) {
+      stopScene();
+      sceneYaw = 0;
+      scenePitch = 0;
+      paintDeck();
+      return;
+    }
+    startScene();
+  }
+  reduceMotion.addEventListener("change", settleScene);
+  narrowScene.addEventListener("change", settleScene);
+  scene.addEventListener(
+    "pointermove",
+    (event) => {
+      if (
+        reduceMotion.matches ||
+        !finePointer.matches ||
+        event.pointerType === "touch"
+      ) {
+        return;
+      }
+      const bounds = scene.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      pointerSteers = true;
+      const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+      const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+      sceneYaw = x * 12;
+      scenePitch = -y * 8;
+      paintDeck();
+    },
+    { passive: true },
+  );
+  scene.addEventListener("pointerleave", () => {
+    pointerSteers = false;
+  });
+
+  document.querySelectorAll(".depth-card").forEach((card) => {
+    const reset = () => {
+      ["--ry", "--rx", "--sx", "--sy", "--px", "--py"].forEach((name) => {
+        card.style.removeProperty(name);
+      });
+    };
+    card.addEventListener(
+      "pointermove",
+      (event) => {
+        if (
+          reduceMotion.matches ||
+          !finePointer.matches ||
+          event.pointerType === "touch"
+        ) {
+          return;
+        }
+        const bounds = card.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+        const x = Math.max(
+          -0.5,
+          Math.min(0.5, (event.clientX - bounds.left) / bounds.width - 0.5),
+        );
+        const y = Math.max(
+          -0.5,
+          Math.min(0.5, (event.clientY - bounds.top) / bounds.height - 0.5),
+        );
+        card.style.setProperty("--ry", `${(x * 7).toFixed(2)}deg`);
+        card.style.setProperty("--rx", `${(-y * 6).toFixed(2)}deg`);
+        card.style.setProperty("--px", `${(x * -6).toFixed(1)}px`);
+        card.style.setProperty("--py", `${(y * -4).toFixed(1)}px`);
+      },
+      { passive: true },
+    );
+    card.addEventListener("pointerleave", reset);
+    card.addEventListener("pointercancel", reset);
+  });
+  startScene();
 })();

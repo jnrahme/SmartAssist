@@ -1,7 +1,7 @@
 ---
 title: SmartAssist Growth Engine
 owner: Joey Rahme
-last_updated: 2026-04-07
+last_updated: 2026-12-02
 review_schedule: monthly
 ---
 
@@ -9,6 +9,11 @@ review_schedule: monthly
 
 > **TL;DR:** Use this runbook to turn attention into installs, feedback, and
 > contributors without spam bots.
+
+Current product statement: SmartAssist is local project memory for coding
+agents. Claude Code is the validated path, including command guards. Other
+agents have setup surfaces. The supported install is the GitHub `pipx` path
+until PyPI is live. Do not claim the model is retrained.
 
 ## Definition of Done
 

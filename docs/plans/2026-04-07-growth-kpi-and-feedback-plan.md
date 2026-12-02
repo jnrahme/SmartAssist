@@ -509,13 +509,15 @@ Primary audience:
 
 Lead with the simplest durable message:
 
-> SmartAssist is AI memory that learns from developer feedback and works across coding agents.
+> SmartAssist is local project memory for coding agents. Teach a repository once, and the relevant lesson comes back later. Claude Code is the validated path, including command guards.
 
-Support that with three proof points already present in the repo:
+Support that with proof points already present in the repo:
 
-- local-first and project-scoped
-- measurable learning loop through feedback and reliability scoring
+- local-first and project-scoped SQLite memory, with lexical search by default
+- measurable learning loop through feedback and separate Thompson ranking loops
+- Claude Code PreToolUse guards: catastrophic-command denies, credential asks, thumbs-down holds, learned boundaries, secret redaction, and doctor warnings
 - evidence-backed QA demos, not staged marketing claims
+- other agents are setup surfaces, not the same automatic hook path
 
 ### Channel Priority
 

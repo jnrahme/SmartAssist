@@ -1,4 +1,4 @@
-"""SmartAssist — Portable RAG learning system for Claude Code."""
+"""SmartAssist — local project memory for coding agents."""
 
 from importlib.metadata import version, PackageNotFoundError
 
