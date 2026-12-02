@@ -56,6 +56,62 @@ class TestGateEvaluation:
         assert decision.action == "deny"
         assert decision.gate_id == "deny-force-push"
 
+    @pytest.mark.parametrize(
+        "command,gate_id",
+        [
+            ("git reset --hard HEAD", "deny-git-reset-hard"),
+            ("sudo git reset --hard", "deny-git-reset-hard"),
+            ("git status && git reset --hard", "deny-git-reset-hard"),
+            ("git clean -fdx", "deny-git-clean-forced"),
+            ("git clean -f -d -x", "deny-git-clean-forced"),
+            ("rm -rf /", "deny-rm-root-or-home"),
+            ("rm -rf /*", "deny-rm-root-or-home"),
+            ("rm -rf ~", "deny-rm-root-or-home"),
+            ('rm -rf "$HOME"', "deny-rm-root-or-home"),
+            ('psql -c "DROP TABLE users"', "deny-sql-drop-table"),
+            ("terraform destroy -auto-approve", "deny-cloud-wipe"),
+            ("kubectl delete pods --all", "deny-cloud-wipe"),
+            ("kubectl delete namespace prod", "deny-cloud-wipe"),
+            ("aws s3 rm s3://bucket --recursive", "deny-cloud-wipe"),
+            ("aws s3 rb s3://bucket", "deny-cloud-wipe"),
+        ],
+    )
+    def test_denies_catastrophic_shell_commands(self, set_data_dir, command, gate_id):
+        decision = evaluate_pretool_gate(
+            "Bash",
+            {"command": command},
+            storage_path=_storage_path(set_data_dir),
+        )
+
+        assert decision is not None
+        assert decision.action == "deny"
+        assert decision.gate_id == gate_id
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            'echo "git reset --hard would wipe the tree"',
+            "git reset --soft HEAD~1",
+            "git clean -n",
+            "git clean -fdxn",
+            "rm -rf ./node_modules",
+            "rm -rf ~/projects/app",
+            'echo "DROP TABLE users"',
+            "terraform plan",
+            "kubectl delete pod web",
+            "aws s3 rm s3://bucket/one-object",
+            "git status",
+        ],
+    )
+    def test_allows_commands_that_only_look_catastrophic(self, set_data_dir, command):
+        decision = evaluate_pretool_gate(
+            "Bash",
+            {"command": command},
+            storage_path=_storage_path(set_data_dir),
+        )
+
+        assert decision is None
+
     def test_does_not_false_positive_on_echo_force_push_text(self, set_data_dir):
         decision = evaluate_pretool_gate(
             "Bash",
