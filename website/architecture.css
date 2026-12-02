@@ -70,7 +70,7 @@
 .arch-workbench {
   display: grid;
   grid-template-columns: 1.04fr 0.96fr;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 14px;
 }
@@ -78,7 +78,7 @@
   min-width: 0;
   padding: 26px 28px 23px;
   border-radius: 14px 0 0 14px;
-  background: var(--sky);
+  background: var(--raised);
 }
 .arch-stage-heading {
   display: flex;
@@ -105,7 +105,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   margin-top: 24px;
-  background: var(--white);
+  background: var(--surface);
 }
 .arch-feedback > span {
   flex-shrink: 0;
@@ -147,7 +147,7 @@
   width: min(88%, 360px);
   min-height: 158px;
   padding: 21px 24px;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 9px;
   box-shadow: 0 12px 26px var(--shadow);
@@ -232,7 +232,7 @@
 .arch-layer-toggle {
   min-height: 44px;
   padding: 9px 15px;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   font-size: 0.875rem;
@@ -311,7 +311,7 @@
 .arch-step blockquote {
   margin: 23px 0;
   padding: 18px 20px;
-  background: var(--sky);
+  background: var(--raised);
   border-left: 2px solid var(--cobalt);
   font-size: 0.9375rem;
   line-height: 1.8;
@@ -389,7 +389,7 @@
   line-height: 1.8;
 }
 .arch-learning {
-  background: var(--sky);
+  background: var(--raised);
   border-block: 1px solid var(--line);
 }
 .arch-loops {
@@ -402,7 +402,7 @@
   grid-template-columns: 0.85fr 1.15fr;
   gap: 27px;
   align-items: center;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   padding: 29px;
@@ -885,5 +885,60 @@
   .arch-deck[data-expanded="true"] .arch-layer-rule {
     transform: translate(-50%, -50%) translateY(calc(-1 * var(--arch-layer-gap)))
       !important;
+  }
+}
+
+.arch-workbench,
+.arch-loops article,
+.arch-feedback,
+.arch-layer {
+  border-color: var(--line-strong);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.08),
+    0 24px 50px -30px rgba(0, 0, 0, 0.8);
+}
+
+.arch-layer-working {
+  background:
+    radial-gradient(circle at 0% 0%, rgba(105, 56, 245, 0.5), transparent 58%),
+    #140c28;
+  border-color: rgba(196, 181, 253, 0.42);
+}
+
+.arch-closing {
+  background:
+    radial-gradient(ellipse 50% 90% at 86% 0%, rgba(105, 56, 245, 0.5), transparent 58%),
+    radial-gradient(ellipse 36% 70% at 0% 100%, rgba(63, 224, 255, 0.14), transparent 52%),
+    #090712;
+  color: var(--white);
+  border-top: 1px solid var(--line);
+}
+
+.arch-closing p {
+  color: var(--muted);
+}
+
+.arch-context {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+}
+
+@media (max-width: 1040px) {
+  .js-enabled .arch-page .nav-shell,
+  .js-enabled .arch-enhanced .nav-shell {
+    height: var(--header);
+    min-height: var(--header);
+    flex-wrap: nowrap;
+  }
+
+  .js-enabled .arch-page .main-nav,
+  .js-enabled .arch-enhanced .main-nav {
+    position: absolute;
+    top: calc(var(--header) + 6px);
+    left: 12px;
+    right: 12px;
+    flex-basis: auto;
+    margin: 0;
   }
 }
