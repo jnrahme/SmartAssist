@@ -181,6 +181,17 @@ class TestGateEvaluation:
         assert decision.action == "ask"
         assert decision.gate_id == "ask-lockfile-reset"
 
+    def test_asks_on_bun_text_lockfile_checkout(self, set_data_dir):
+        decision = evaluate_pretool_gate(
+            "Bash",
+            {"command": "git checkout -- bun.lock"},
+            storage_path=_storage_path(set_data_dir),
+        )
+
+        assert decision is not None
+        assert decision.action == "ask"
+        assert decision.gate_id == "ask-lockfile-reset"
+
     def test_asks_on_lockfile_restore_with_source(self, set_data_dir):
         decision = evaluate_pretool_gate(
             "Bash",

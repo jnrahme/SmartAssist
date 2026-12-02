@@ -27,3 +27,8 @@ def test_score_case(case, context, recall, noise, forbidden):
     assert scored["recall"] == recall
     assert scored["noise_injection"] is noise
     assert scored["forbidden_hits"] == forbidden
+
+
+def test_project_fact_files_include_the_text_bun_lockfile():
+    assert "bun.lock" in retrieval_eval.PROJECT_FACT_FILES
+    assert "bun.lockb" in retrieval_eval.PROJECT_FACT_FILES

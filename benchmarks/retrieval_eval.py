@@ -66,7 +66,7 @@ def score_case(case, context):
 
 # Project files the hook reads facts from (package manager, commit convention)
 PROJECT_FACT_FILES = (
-    "package.json", "pnpm-lock.yaml", "yarn.lock", "package-lock.json", "bun.lockb",
+    "package.json", "pnpm-lock.yaml", "yarn.lock", "package-lock.json", "bun.lock", "bun.lockb",
     "commitlint.config.js", "commitlint.config.cjs", "commitlint.config.mjs",
     "commitlint.config.ts", ".commitlintrc", ".commitlintrc.json",
     ".commitlintrc.yml", ".commitlintrc.yaml", ".commitlintrc.js",

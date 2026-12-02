@@ -69,52 +69,100 @@ function install() {
   process.exit(1);
 }
 
+function quoteForCmd(arg) {
+  // %% so cmd.exe does not expand %VAR% even inside quotes.
+  const text = String(arg).replace(/%/g, "%%");
+  if (text === "") return '""';
+  // Keep spaces and cmd metacharacters inside one argument.
+  if (!/[\s"&<>|^%]/.test(text)) return text;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function forwardSpec(args, platform = process.platform) {
+  const list = (Array.isArray(args) ? args : []).map((arg) => String(arg));
+  if (platform === "win32") {
+    // cmd.exe /d /s /c strips one outer pair of quotes, then parses the rest.
+    const commandLine = ["smartassist", ...list].map(quoteForCmd).join(" ");
+    return {
+      file: process.env.ComSpec || "cmd.exe",
+      args: ["/d", "/s", "/c", `"${commandLine}"`],
+      options: {
+        stdio: "inherit",
+        shell: false,
+        windowsVerbatimArguments: true,
+      },
+    };
+  }
+  return {
+    file: "smartassist",
+    args: list,
+    options: { stdio: "inherit", shell: false },
+  };
+}
+
+function exitCodeFromChild(code, signal) {
+  if (signal || code === null || code === undefined) return 1;
+  return code;
+}
+
 function forward(args) {
-  const child = spawn("smartassist", args, {
-    stdio: "inherit",
-    shell: true,
-  });
-  child.on("close", (code) => process.exit(code || 0));
+  const spec = forwardSpec(args);
+  const child = spawn(spec.file, spec.args, spec.options);
+  let settled = false;
+  const finish = (status) => {
+    if (settled) return;
+    settled = true;
+    process.exit(status);
+  };
+  child.on("close", (code, signal) => finish(exitCodeFromChild(code, signal)));
   child.on("error", () => {
     console.error("Error: smartassist command not found.");
     console.error("Run: npx smartassist-memory init");
-    process.exit(1);
+    finish(1);
   });
 }
 
 // ── Main ─────────────────────────────────────────────────────────────
 
-const args = process.argv.slice(2);
-const command = args[0] || "help";
+function main() {
+  const args = process.argv.slice(2);
+  const command = args[0] || "help";
 
-if (command === "init") {
-  // Install if needed, then run setup
-  if (!isInstalled()) {
-    install();
+  if (command === "init") {
+    // Install if needed, then run setup
+    if (!isInstalled()) {
+      install();
+    } else {
+      console.log("SmartAssist already installed.");
+    }
+    // Check for --agent flag
+    const agentIdx = args.indexOf("--agent");
+    if (agentIdx !== -1 && args[agentIdx + 1]) {
+      const agent = args[agentIdx + 1];
+      console.log(`\nRegistering with ${agent}...\n`);
+      forward(["setup-agent", agent]);
+    } else {
+      console.log("\nRunning setup...\n");
+      forward(["setup"]);
+    }
+  } else if (command === "serve") {
+    // MCP server mode — used by: claude mcp add rlhf -- npx -y smartassist-memory serve
+    if (!isInstalled()) {
+      install();
+    }
+    forward(["serve"]);
   } else {
-    console.log("SmartAssist already installed.");
+    // Forward any command to smartassist CLI
+    if (!isInstalled()) {
+      console.error("SmartAssist is not installed. Run: npx smartassist-memory init");
+      process.exit(1);
+    }
+    forward(args);
   }
-  // Check for --agent flag
-  const agentIdx = args.indexOf("--agent");
-  if (agentIdx !== -1 && args[agentIdx + 1]) {
-    const agent = args[agentIdx + 1];
-    console.log(`\nRegistering with ${agent}...\n`);
-    forward(["setup-agent", agent]);
-  } else {
-    console.log("\nRunning setup...\n");
-    forward(["setup"]);
-  }
-} else if (command === "serve") {
-  // MCP server mode — used by: claude mcp add rlhf -- npx -y smartassist-memory serve
-  if (!isInstalled()) {
-    install();
-  }
-  forward(["serve"]);
-} else {
-  // Forward any command to smartassist CLI
-  if (!isInstalled()) {
-    console.error("SmartAssist is not installed. Run: npx smartassist-memory init");
-    process.exit(1);
-  }
-  forward(args);
 }
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = { forwardSpec, exitCodeFromChild, quoteForCmd, main };

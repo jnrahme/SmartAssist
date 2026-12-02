@@ -30,6 +30,19 @@ from smartassist.config import atomic_write_json, get_storage_path
 from smartassist.redact import redact_mapping, redact_text
 
 DEFAULT_BOOST = 1.0
+
+
+def coerce_score_float(value: Any, default: float = DEFAULT_BOOST) -> float:
+    """Return a stored score, using ``default`` only when the value is missing.
+
+    A boost of 0.0 is the demotion floor. ``value or default`` treats that floor
+    as missing and writes 1.0 back, which undoes the demotion on the next save.
+    """
+    if value is None or value == "":
+        return float(default)
+    return float(value)
+
+
 DEFAULT_METRICS = {
     "boosts": 0,
     "demotes": 0,
@@ -773,7 +786,7 @@ def _sync_scores_from_legacy(conn: sqlite3.Connection, storage: Path) -> None:
             """,
             (
                 str(lesson_id),
-                float(payload.get("boost", DEFAULT_BOOST) or DEFAULT_BOOST),
+                coerce_score_float(payload.get("boost", DEFAULT_BOOST)),
                 int(payload.get("ups", 0) or 0),
                 int(payload.get("downs", 0) or 0),
                 1 if payload.get("blocked", False) else 0,
@@ -1592,7 +1605,7 @@ def auto_merge_duplicate_lessons_in_store(
         ).fetchall()
         score_map = {
             str(row["lesson_id"]): {
-                "boost": float(row["boost"] or DEFAULT_BOOST),
+                "boost": coerce_score_float(row["boost"]),
                 "ups": int(row["ups"] or 0),
                 "downs": int(row["downs"] or 0),
             }
@@ -1820,7 +1833,7 @@ def save_lesson_scores_dict(
                 """,
                 (
                     str(lesson_id),
-                    float(payload.get("boost", DEFAULT_BOOST) or DEFAULT_BOOST),
+                    coerce_score_float(payload.get("boost", DEFAULT_BOOST)),
                     int(payload.get("ups", 0) or 0),
                     int(payload.get("downs", 0) or 0),
                     1 if payload.get("blocked", False) else 0,
@@ -2277,7 +2290,7 @@ def search_projection_documents(
             continue
 
         relevance = lexical_score / (max(1, len(expanded)) * 1.5)
-        boost = float(row["boost"] or DEFAULT_BOOST)
+        boost = coerce_score_float(row["boost"])
         source_weight = 1.15 if str(row["source_type"]) == "lesson" else 1.0
         relevance *= boost * source_weight
 

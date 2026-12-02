@@ -38,6 +38,7 @@ LOCKFILE_NAMES = {
     "package-lock.json",
     "yarn.lock",
     "pnpm-lock.yaml",
+    "bun.lock",
     "bun.lockb",
     "npm-shrinkwrap.json",
     "Podfile.lock",
